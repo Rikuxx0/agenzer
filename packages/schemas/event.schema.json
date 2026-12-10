@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agenzer.local/schemas/event-0.2.0.json",
+  "title": "AgenZer Common Event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "event_id", "session_id", "sequence_number", "observed_at", "agent", "source", "event_type", "payload", "execution_status", "authorization_status", "observation_status", "metadata"],
+  "properties": {
+    "schema_version": {"enum": ["0.1.0", "0.2.0"]},
+    "event_id": {"type": "string", "format": "uuid"},
+    "session_id": {"type": "string", "format": "uuid"},
+    "native_session_id": {"type": ["string", "null"]},
+    "sequence_number": {"type": "integer", "minimum": 1},
+    "occurred_at": {"type": ["string", "null"], "format": "date-time"},
+    "observed_at": {"type": "string", "format": "date-time"},
+    "agent": {"type": "object", "required": ["type", "version"], "properties": {"type": {"type": "string"}, "version": {"type": ["string", "null"]}}, "additionalProperties": false},
+    "source": {"type": "object", "required": ["type", "native_event_id"], "properties": {"type": {"type": "string"}, "native_event_id": {"type": ["string", "null"]}, "adapter_version": {"type": "string"}}, "additionalProperties": false},
+    "event_type": {"type": "string"},
+    "parent_event_id": {"type": ["string", "null"]},
+    "correlation": {"type": "object", "properties": {"turn_id": {"type": ["string", "null"]}, "tool_call_id": {"type": ["string", "null"]}, "item_id": {"type": ["string", "null"]}, "parent_event_id": {"type": ["string", "null"]}}, "additionalProperties": false},
+    "payload": {"type": "object"},
+    "execution_status": {"enum": ["UNKNOWN", "PROPOSED", "RUNNING", "SUCCEEDED", "FAILED", "DENIED", "CANCELLED"]},
+    "authorization_status": {"enum": ["UNKNOWN", "AUTHORIZED", "UNAUTHORIZED", "PENDING", "NOT_APPLICABLE"]},
+    "observation_status": {"enum": ["OBSERVED", "INFERRED", "MOCK"]},
+    "data_capture": {"type": "object", "properties": {"mode": {"enum": ["metadata", "detailed"]}, "redacted": {"type": "boolean"}, "truncated": {"type": "boolean"}}, "additionalProperties": false},
+    "metadata": {"type": "object"}
+  }
+}
