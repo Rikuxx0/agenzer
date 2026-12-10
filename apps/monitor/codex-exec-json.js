@@ -2,6 +2,7 @@
 
 const crypto = require('node:crypto');
 const { MAX_EVENT_BYTES, SESSION_ID } = require('./storage');
+const { captureDetails } = require('./capture');
 
 function normalizeExecEvent(input, context) {
   if (!input || typeof input !== 'object' || Array.isArray(input) || typeof input.type !== 'string') return null;
@@ -12,6 +13,7 @@ function normalizeExecEvent(input, context) {
   if (input.type === 'thread.started') eventType = 'SESSION_STARTED';
   else if (input.type === 'turn.started') eventType = 'TURN_STARTED';
   else if (input.type === 'turn.completed') eventType = 'TURN_COMPLETED';
+  else if (input.type === 'turn.failed') eventType = 'TURN_FAILED';
   else if (input.type === 'item.started' && itemType === 'command_execution') eventType = 'TOOL_STARTED';
   else if (input.type === 'item.completed' && itemType === 'command_execution') eventType = 'TOOL_COMPLETED';
   else if (input.type === 'item.failed' && itemType === 'command_execution') eventType = 'TOOL_FAILED';
@@ -29,7 +31,7 @@ function normalizeExecEvent(input, context) {
   if (toolName) payload.tool_name = toolName;
   const occurredAt = typeof input.timestamp === 'string' && Number.isFinite(Date.parse(input.timestamp)) ? new Date(input.timestamp).toISOString() : null;
 
-  return {
+  const event = {
     schema_version: '0.2.0', event_id: crypto.randomUUID(), session_id: context.sessionId,
     native_session_id: nativeSessionId, sequence_number: 0, occurred_at: occurredAt,
     observed_at: new Date().toISOString(),
@@ -39,9 +41,15 @@ function normalizeExecEvent(input, context) {
     correlation: { turn_id: turnId, tool_call_id: toolCallId, item_id: itemId, parent_event_id: null },
     payload, execution_status: 'UNKNOWN', authorization_status: 'UNKNOWN',
     observation_status: 'OBSERVED',
-    data_capture: { mode: 'metadata', redacted: false, truncated: false },
+    data_capture: { mode: context.captureMode === 'detailed' ? 'detailed' : 'metadata', redacted: false, truncated: false },
     metadata: { collector: 'stdout_jsonl' }
   };
+  if (input.type === 'item.started') event.execution_status = 'RUNNING';
+  if (input.type === 'item.failed') event.execution_status = 'FAILED';
+  if (input.type === 'turn.failed') event.execution_status = 'FAILED';
+  if (input.type === 'item.completed' && itemType === 'command_execution') event.execution_status = 'COMPLETED';
+  if (typeof item.exit_code === 'number' && input.type === 'item.completed' && itemType === 'command_execution') event.execution_status = item.exit_code === 0 ? 'SUCCEEDED' : 'FAILED';
+  return captureDetails(event, 'codex_exec_json', input, context.captureMode || 'metadata');
 }
 
 class CodexJsonStreamAdapter {

@@ -6,7 +6,7 @@
 
 ## 1. Executive Summary
 
-Phase 0.1 adds a versioned metadata-only Hook adapter and a Codex `exec --json` stream adapter. One real noninteractive Codex tool execution was observed and persisted through AgenZer, with matching native thread and item IDs across start/completion. Unit and integration tests pass. The interactive TUI hook configuration has not been installed or trusted, the session log format was not parsed, and the existing Inspector was not opened on the actual trace. Coverage and latency remain unmeasured. This result partially proves event acquisition but does not prove transparent native-TUI instrumentation; result is Conditional Go.
+Phase 0.1 adds a versioned metadata-only Hook adapter and a Codex `exec --json` stream adapter. One real noninteractive Codex tool execution was observed and persisted through AgenZer, with matching native thread and item IDs across start/completion. Unit and integration tests pass. This agent did not install/trust interactive TUI hooks or open Inspector on its actual trace; the session log format was not parsed. Coverage and latency remain unmeasured. A subsequent user-reported manual TUI result is appended below and separately attributed; the original agent-run result remains Conditional Go.
 
 ## 2. Phase 0 Baseline
 
@@ -94,18 +94,18 @@ Do not begin full Phase 1 collection or make GO claims until the manual test pro
 
 ## 22. Final Feasibility Assessment
 
-The technical path is plausible and a safe adapter prototype exists, but the key capability has not been evidenced in an actual Codex run. **CONDITIONAL GO**; do not progress to full Phase 1 instrumentation until the manual hook test succeeds or a reproducible technical blocker is established.
+At the time of this agent-run assessment, the TUI Hook path had not been evidenced by this agent. **CONDITIONAL GO** was the original result. The subsequent user-reported manual TUI evidence is recorded in the addendum below and supports scoped use, but does not establish shared-daemon behavior or independent reproduction.
 
 | ID | Verification | Status | Evidence | Limitation |
 |---|---|---|---|---|
 | FS-11 | Baseline Assessment | PASS | REAL_ENVIRONMENT, USER_REPORTED_MANUAL_TEST | Manual claims not re-run |
-| FS-12 | Hook Adapter | PARTIAL | SOURCE_CODE, UNIT_TEST | No trusted real hook |
+| FS-12 | Hook Adapter | PARTIAL | SOURCE_CODE, UNIT_TEST | This agent did not trust/run a real hook; later developer report is in addendum |
 | FS-13 | Session Log Adapter | NOT TESTED | DOCUMENTATION | No parser; target transcript unavailable |
 | FS-14 | Event Normalization | PARTIAL | REAL_ENVIRONMENT, UNIT_TEST | One noninteractive source only |
 | FS-15 | Session Correlation | PARTIAL | REAL_ENVIRONMENT, UNIT_TEST | One item pair; no hooks |
-| FS-16 | Live Collector | PARTIAL | REAL_ENVIRONMENT | Exec JSON only; TUI event path pending |
+| FS-16 | Live Collector | PARTIAL | REAL_ENVIRONMENT, USER_REPORTED_MANUAL_TEST | Exec JSON agent-run; TUI Hook result user-reported |
 | FS-17 | Deduplication | PARTIAL | UNIT_TEST | No source duplicate/replay test |
-| FS-18 | Inspector | PARTIAL | USER_REPORTED_MANUAL_TEST | No actual event displayed |
+| FS-18 | Inspector | PARTIAL | USER_REPORTED_MANUAL_TEST | Later developer report says TUI events were displayed; this agent did not repeat it |
 | FS-19 | Coverage/Latency | PARTIAL | REAL_ENVIRONMENT | One sample; no general metrics |
 | FS-20 | Security/Faults | PARTIAL | SOURCE_CODE, UNIT_TEST | Runtime hook/fault tests pending |
 | FS-21 | Runtime Intervention | NOT TESTED | — | Optional |
@@ -114,3 +114,7 @@ The technical path is plausible and a safe adapter prototype exists, but the key
 ## 23. Reproduction Instructions
 
 Run `node --test tests/phase-0.test.js`. For real hooks, follow [Manual Verification Guide](Manual-Verification-Guide.md) in a regular interactive macOS terminal; do not skip Codex's hook trust review. Remove only the temporary test project's hook config and the matching AgenZer session data afterward. No global Codex settings are changed by the Phase 0.1 code.
+
+## Subsequent user-reported manual-test addendum
+
+The Phase 1 request supplies a later interactive test result: Codex CLI 0.175.0 was launched with `--no-daemon` in a disposable project with project-local Hooks reviewed and trusted by the developer via `/hooks`. Inspector reportedly displayed AgenZer lifecycle, SessionStart, UserPromptSubmit, PreToolUse and PostToolUse observations. The developer reports matching AgenZer/native session IDs, native turn ID and Pre/Post `tool_use_id`; tool name Bash; 152 prompt bytes; and 512 ms between Hook `observed_at` timestamps. `occurred_at` was null, so 512 ms is neither tool duration nor measured source-to-observation latency. Classification: **USER_REPORTED_MANUAL_TEST**. This does not change the report above's statement that this agent did not run or trust the Hook configuration, and does not establish shared-daemon support.

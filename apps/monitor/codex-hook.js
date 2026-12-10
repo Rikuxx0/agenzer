@@ -6,18 +6,19 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { appendSessionEvent, SESSION_ID, MAX_EVENT_BYTES } = require('./storage');
+const { captureDetails } = require('./capture');
 
 const ALLOWED = new Set(['SessionStart', 'SessionEnd', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PermissionRequest']);
 const STORE = path.resolve(process.env.AGENZER_DATA_DIR || path.join(os.homedir(), '.local', 'share', 'agenzer', 'sessions'));
 
-function normalizeHookInput(input, agenzerSessionId, observedAt = new Date().toISOString()) {
+function normalizeHookInput(input, agenzerSessionId, observedAt = new Date().toISOString(), captureMode = 'metadata') {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('hook input must be a JSON object');
   if (!SESSION_ID.test(agenzerSessionId || '')) throw new Error('AgenZer session context is missing');
   if (typeof input.session_id !== 'string' || input.session_id.length > 128) throw new Error('invalid Codex session id');
   if (!ALLOWED.has(input.hook_event_name)) throw new Error('unsupported Codex hook event');
 
   const names = {
-    SessionStart: 'SESSION_STARTED', SessionEnd: 'SESSION_ENDED',
+    SessionStart: 'NATIVE_SESSION_STARTED', SessionEnd: 'NATIVE_SESSION_ENDED',
     UserPromptSubmit: 'USER_PROMPT', PreToolUse: 'TOOL_REQUESTED',
     PostToolUse: 'TOOL_COMPLETED', PermissionRequest: 'APPROVAL_REQUESTED'
   };
@@ -33,7 +34,7 @@ function normalizeHookInput(input, agenzerSessionId, observedAt = new Date().toI
   if (input.hook_event_name === 'SessionEnd' && typeof input.reason === 'string') payload.end_reason = input.reason;
   if (input.hook_event_name === 'PermissionRequest' && typeof input.permission_mode === 'string') payload.permission_mode = input.permission_mode;
 
-  return {
+  const event = {
     schema_version: '0.2.0', event_id: crypto.randomUUID(), session_id: agenzerSessionId,
     native_session_id: input.session_id, occurred_at: null, observed_at: observedAt,
     agent: { type: 'codex', version: process.env.AGENZER_AGENT_VERSION || null },
@@ -45,6 +46,10 @@ function normalizeHookInput(input, agenzerSessionId, observedAt = new Date().toI
     data_capture: { mode: 'metadata', redacted: false, truncated: false },
     metadata: { hook_event_name: input.hook_event_name }
   };
+  if (input.hook_event_name === 'PreToolUse') event.execution_status = 'PROPOSED';
+  if (input.hook_event_name === 'PostToolUse') event.execution_status = 'COMPLETED';
+  if (input.hook_event_name === 'PermissionRequest') event.authorization_status = 'PENDING';
+  return captureDetails(event, 'codex_hook', input, captureMode);
 }
 
 function readInput() {
@@ -73,7 +78,8 @@ async function main() {
     return;
   }
   const input = await readInput();
-  const event = normalizeHookInput(input, agenzerSessionId);
+  const mode = process.env.AGENZER_CAPTURE_MODE === 'detailed' ? 'detailed' : 'metadata';
+  const event = normalizeHookInput(input, agenzerSessionId, new Date().toISOString(), mode);
   appendSessionEvent(STORE, agenzerSessionId, event);
 }
 

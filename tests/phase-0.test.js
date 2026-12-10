@@ -24,7 +24,7 @@ test('launcher inherits streams, forwards argv, records lifecycle, and preserves
   const logs = fs.readdirSync(store).filter(x => x.endsWith('.jsonl'));
   assert.equal(logs.length, 1);
   const events = fs.readFileSync(path.join(store, logs[0]), 'utf8').trim().split('\n').map(JSON.parse);
-  assert.deepEqual(events.map(e => e.event_type), ['SESSION_STARTED', 'AGENT_PROCESS_STARTED', 'SESSION_FAILED']);
+  assert.deepEqual(events.map(e => e.event_type), ['SESSION_STARTED', 'MONITOR_STARTED', 'AGENT_PROCESS_STARTED', 'SESSION_FAILED', 'MONITOR_STOPPED']);
   assert.ok(events.every(e => e.session_id === logs[0].slice(0, -6)));
   assert.ok(events[0].payload.cwd);
   assert.equal(Object.hasOwn(events[0].payload, 'prompt'), false);
@@ -78,7 +78,7 @@ test('hook handler stores synthetic input only in its correlated session log', (
   assert.equal(events[0].correlation.tool_call_id, 'call-1');
   assert.equal(events[0].event_type, 'TOOL_COMPLETED');
   assert.equal(events[0].agent.version, 'test-version');
-  assert.equal(events[0].execution_status, 'UNKNOWN');
+  assert.equal(events[0].execution_status, 'COMPLETED');
   assert.equal(JSON.stringify(events).includes('PRIVATE INPUT'), false);
   assert.equal(JSON.stringify(events).includes('PRIVATE OUTPUT'), false);
   fs.rmSync(root, { recursive: true, force: true });
@@ -113,7 +113,7 @@ test('exec JSON stream normalizes tool lifecycle and correlates native item IDs 
   assert.equal(events[1].correlation.item_id, events[2].correlation.item_id);
   assert.equal(JSON.stringify(events).includes('SENSITIVE COMMAND'), false);
   assert.equal(JSON.stringify(events).includes('SENSITIVE OUTPUT'), false);
-  assert.equal(events[2].execution_status, 'UNKNOWN');
+  assert.equal(events[2].execution_status, 'COMPLETED');
 });
 
 test('shared storage assigns unique ordered sequences to concurrent sources', async () => {

@@ -30,3 +30,7 @@
 ## Metrics
 
 Actual event sample: **one noninteractive Codex run**, 9 native stream records and 12 persisted AgenZer records; one tool start/completion pair correlated. Coverage percentage, duplicate rate, latency, resource overhead, and general event loss are **not measurable** from this single sample. Interactive TUI Hooks sample count remains 0.
+
+## Subsequent user-reported TUI test
+
+The later Phase 1 request reports one successful trusted project-Hook test with `--no-daemon`, matching Pre/Post tool call IDs, a 152-byte prompt metadata value, and a 512 ms difference between observed timestamps. This is USER_REPORTED_MANUAL_TEST, not added to this file's agent-run sample count. No `occurred_at` was present; the timestamp difference is not a tool-duration or acquisition-latency measurement. Shared-daemon routing remains unverified.

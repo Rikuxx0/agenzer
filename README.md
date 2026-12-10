@@ -1,52 +1,91 @@
-# AgenZer — Phase 0 Feasibility PoC
+# AgenZer — Launcher & Monitor Core
 
-AgenZer is a CLI-based security debugger research project for observing AI agent authorization boundaries. This repository currently contains a small macOS/Codex feasibility prototype, not a production monitor or enforcement tool.
+AgenZer wraps the installed Codex CLI and keeps its native terminal UI, standard streams, arguments, working directory, environment, approval flow, and exit status. It stores locally observed lifecycle and instrumentation events and provides a standalone, read-only Inspector. This is an observe-mode research tool, not an authorization or tamper-proof security boundary.
 
 ## Requirements
 
-- macOS (Phase 0 target), Node.js 20+
-- Installed Codex CLI available as `codex` on `PATH`
+- macOS or another Node.js 20+ environment supported by the installed Codex CLI.
+- `codex` executable on `PATH`.
+- No npm dependencies or global installation required.
 
-No npm dependencies are required.
-
-## Run
+## Quick start
 
 ```sh
+./bin/agenzer --version
+./bin/agenzer doctor
 ./bin/agenzer run codex
-./bin/agenzer run codex --help
 ./bin/agenzer
-./bin/agenzer mock-alert
 ```
 
-The launcher starts the installed Codex CLI with inherited stdin/stdout/stderr, current working directory, and environment. It does not install hooks, change Codex configuration, or override sandbox/approval settings. It passes an AgenZer session UUID and data directory to the child for the optional hook adapter. The monitor writes metadata-only lifecycle JSONL to `~/.local/share/agenzer/sessions` with user-only permissions.
+`run codex` inherits terminal streams and forwards Codex arguments without shell evaluation. AgenZer does not change Codex sandbox, approvals, daemon settings, or global configuration. It starts a session-scoped monitor process with a bounded event queue; queue overflow is recorded as degraded when storage is available and does not intentionally alter Codex safety settings.
 
-The opt-in `apps/monitor/codex-hook.js` normalizes Codex SessionStart/End, UserPromptSubmit, PreToolUse, PostToolUse and PermissionRequest hook events. It stores identifiers and tool names only; it drops prompt text, arguments and results. No hook configuration is installed automatically. See [Phase 0.1 manual verification](docs/phase-0.1/Manual-Verification-Guide.md) and review/trust hooks in Codex before using them.
+## Capture modes
 
-For noninteractive Codex tasks, `./bin/agenzer run codex exec --json ...` forwards the JSONL stream unchanged while persisting normalized metadata. This mode is not the interactive TUI path. One actual read-only Codex 0.175.0 run was captured this way; transparent TUI Hooks still require manual validation.
+```sh
+./bin/agenzer run --capture metadata codex
+./bin/agenzer run --capture detailed codex
+./bin/agenzer run codex exec --json --sandbox read-only --ephemeral "local prompt"
+```
 
-`./bin/agenzer` opens a read-only local inspector on loopback where the host permits binding; otherwise it prints a read-only terminal summary. `mock-alert` creates a clearly labeled mock event and opens its inspector. No OS notification is sent. Set `AGENZER_NO_OPEN=1` to avoid opening a browser. Set `AGENZER_DATA_DIR=/path/to/disposable/dir` to select a different trace directory.
+Metadata is the default. It stores identifiers, event types, tool names, timestamps, and status metadata; prompt and tool content are omitted. Detailed capture is an explicit per-launch opt-in and stores only fields exposed by Codex Hooks or the JSON event stream, after best-effort secret masking and a 64 KiB detail limit. Redaction is not guaranteed to remove every secret. Detailed traces should use disposable, non-sensitive projects.
 
-## Test
+The noninteractive `exec --json` adapter forwards Codex stdout unchanged while observing JSONL metadata. It does not capture the ordinary interactive TUI by itself. Interactive Hooks require project setup and your own review/trust in Codex `/hooks`:
+
+```sh
+./bin/agenzer setup codex --project /path/to/disposable/project --dry-run
+./bin/agenzer setup codex --project /path/to/disposable/project --apply
+cd /path/to/disposable/project
+/path/to/agenzer run --capture metadata codex --no-daemon
+```
+
+Setup merges the six AgenZer hook commands into project `.codex/hooks.json`, keeps existing hooks, and writes a timestamped backup when replacing an existing file. `--apply` is explicit; dry-run is the default. AgenZer never marks hooks trusted. Confirm commands in Codex `/hooks`. The tested routing condition is `--no-daemon` plus trusted project hooks; the shared daemon path is degraded/unverified because its hook process may not inherit the launcher session environment.
+
+## Inspect sessions and data
+
+```sh
+./bin/agenzer sessions
+./bin/agenzer inspect <session-uuid>
+./bin/agenzer events <session-uuid>
+./bin/agenzer events <session-uuid> --detailed
+./bin/agenzer status <session-uuid>
+./bin/agenzer export <session-uuid> --output ./trace.jsonl
+./bin/agenzer delete <session-uuid> --yes [--force]
+```
+
+Running `agenzer` opens the standalone Inspector; `AGENZER_NO_OPEN=1` prints its one-time local URL without opening a browser. The Inspector binds to loopback, uses a per-process bearer token in the URL fragment, validates Host/Origin, and exposes read-only APIs. It refreshes local JSONL data every second. Same-OS-user processes remain inside the trust boundary.
+
+The default storage path is `~/.local/share/agenzer/sessions`. `AGENZER_DATA_DIR=/path/to/disposable/dir` selects a different trace directory. Events are per-session JSONL with restrictive directory/file permissions. No external transmission, Engine, or Factory integration is enabled.
+
+## Commands
+
+```text
+agenzer [--help|--version]
+agenzer run [--capture metadata|detailed] codex [codex arguments...]
+agenzer sessions
+agenzer inspect [session-uuid]
+agenzer events <session-uuid> [--detailed]
+agenzer status <session-uuid>
+agenzer setup codex --project <directory> [--dry-run|--apply]
+agenzer doctor
+agenzer export <session-uuid> [--output <file>]
+agenzer delete <session-uuid> --yes
+agenzer config
+agenzer mock-alert
+```
+
+## Configuration
+
+Optional JSON config is read from `~/.config/agenzer/config.json`, or `AGENZER_CONFIG`. `agenzer config` shows effective defaults. Capture defaults to metadata. The config does not execute shell strings. Storage retention is configurable in the schema but automated pruning is not yet implemented.
+
+## Development and tests
 
 ```sh
 node --check apps/cli/agenzer.js
-node --test tests/phase-0.test.js
+node --test tests/*.test.js
 ```
 
-The launcher integration test uses a temporary fake `codex` executable; it does not verify the native Codex TUI or hooks.
+The suite uses synthetic inputs and fake Codex binaries. It does not prove TUI compatibility, live socket availability, hook trust, shared-daemon routing, or performance. The developer reported real macOS 0.175.0 `--no-daemon` TUI Hooks and Inspector observations in the Phase 0.1 test; those claims are separately attributed and not re-run here. See [Phase 1 report](docs/phase-1/Final-Implementation-Report.md) and [manual verification guide](docs/phase-1/Manual-Verification-Guide.md).
 
-## Manual verification
+## Data cleanup and limitations
 
-In an interactive macOS terminal, compare `./bin/agenzer run codex` with direct `codex`: check prompt interaction, TUI, terminal resize, Ctrl+C, normal exit, nonzero exit, terminal restoration and effective sandbox/approval behavior. Then inspect only a disposable test session to verify event sources and monitor cleanup. Hook tests require explicit Codex hook review/trust; start with harmless local actions and do not change global configuration.
-
-## Known limits and security
-
-- Lifecycle metadata is not an agent action trace. Hook adapter is implemented but no native Codex hook event has been captured yet.
-- No prompt/tool content or credentials are collected or sent externally.
-- The monitor runs as the same OS user and is not a tamper-proof security boundary.
-- Runtime intervention, OS notifications, multi-agent support, and a full debugger UI are out of scope.
-- See [`docs/phase-0/Final-Feasibility-Report.md`](docs/phase-0/Final-Feasibility-Report.md), [Test Results](docs/phase-0/Test-Results.md), [Security Assessment](docs/phase-0/Security-Assessment.md), and [Environment Assessment](docs/phase-0/Environment-Assessment.md).
-
-## Cleanup
-
-PoC data is under `~/.local/share/agenzer/sessions` by default. To remove only AgenZer traces, delete that directory after review. If `AGENZER_DATA_DIR` was set, remove that selected directory instead. The PoC does not modify Codex settings, so no Codex config restoration is needed.
+Review and delete individual AgenZer sessions with `delete <uuid> --yes`; this removes only the matching AgenZer JSONL and sequence files. If the session lacks a clean monitor-stop record, inspect it first; `--force` is available for intentional deletion of incomplete or possibly active traces. It does not alter Codex history or settings. Hook setup backups and project-local hooks are user-managed; remove only the AgenZer hook entries after review. The monitor runs with the same OS user permissions as the agent, detailed redaction is best effort, Hook routing can be unavailable, event coverage is partial, and runtime intervention is not implemented.

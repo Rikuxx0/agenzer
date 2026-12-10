@@ -5,7 +5,7 @@
 - **Context:** Observe Codex while preserving native CLI/TUI.
 - **Options:** hooks; transcript tail; app-server client; `exec --json` stream.
 - **Decision:** Add an opt-in-compatible command hook handler; do not install configuration. Keep `run codex` as native process launch. Support `exec --json` as a structured event stream for noninteractive sessions only; app-server is an alternative client protocol.
-- **Evidence:** Local CLI v0.175.0 help, tag-pinned hook schema, official hook docs, and one real `exec --json` run through AgenZer. Runtime Hook test remains pending.
+- **Evidence:** Local CLI v0.175.0 help, tag-pinned hook schema, official hook docs, and one real `exec --json` run through AgenZer. The later user-reported Hook result is recorded in the Phase 0.1 report addendum; this agent's runtime Hook test remained pending.
 - **Security:** Metadata-only; no trust bypass.
 - **Consequence:** Developer must manually add project-scoped test config and review/trust via `/hooks` to validate real hooks.
 

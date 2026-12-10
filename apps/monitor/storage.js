@@ -9,6 +9,7 @@ const MAX_EVENT_BYTES = 1024 * 1024;
 
 function ensurePrivateDir(dir) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  if (fs.lstatSync(dir).isSymbolicLink()) throw new Error('storage directory may not be a symbolic link');
   fs.chmodSync(dir, 0o700);
 }
 
@@ -44,7 +45,8 @@ function appendSessionEvent(store, sessionId, event) {
     const tmp = `${seqPath}.${process.pid}.${randomUUID()}.tmp`;
     fs.writeFileSync(tmp, `${next}\n`, { mode: 0o600 });
     fs.renameSync(tmp, seqPath);
-    const fd = fs.openSync(logPath, 'a', 0o600);
+    const logFlags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | (fs.constants.O_NOFOLLOW || 0);
+    const fd = fs.openSync(logPath, logFlags, 0o600);
     try { fs.writeSync(fd, line); } finally { fs.closeSync(fd); }
     fs.chmodSync(logPath, 0o600);
     return value;
@@ -54,4 +56,49 @@ function appendSessionEvent(store, sessionId, event) {
   }
 }
 
-module.exports = { SESSION_ID, MAX_EVENT_BYTES, appendSessionEvent };
+function sessionFile(store, sessionId) {
+  if (!SESSION_ID.test(sessionId || '')) throw new Error('invalid AgenZer session id');
+  const root = path.resolve(store);
+  ensurePrivateDir(root);
+  const file = path.join(root, `${sessionId}.jsonl`);
+  try { if (fs.lstatSync(file).isSymbolicLink()) throw new Error('session file is a symbolic link'); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  return file;
+}
+
+function listSessions(store) {
+  ensurePrivateDir(store);
+  return fs.readdirSync(store, { withFileTypes: true }).filter(entry => entry.isFile() && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.jsonl$/i.test(entry.name))
+    .map(entry => readSession(store, entry.name.slice(0, -6))).filter(Boolean).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+}
+
+function readSession(store, sessionId) {
+  const file = sessionFile(store, sessionId);
+  let raw; let updatedAt;
+  try {
+    const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+    try { raw = fs.readFileSync(fd, 'utf8'); updatedAt = fs.fstatSync(fd).mtime.toISOString(); }
+    finally { fs.closeSync(fd); }
+  } catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+  const events = []; let invalidLines = 0;
+  for (const line of raw.split('\n')) {
+    if (!line) continue;
+    if (Buffer.byteLength(line) > MAX_EVENT_BYTES) { invalidLines++; continue; }
+    try { const event = JSON.parse(line); if (event.session_id === sessionId) events.push(event); else invalidLines++; }
+    catch { invalidLines++; }
+  }
+  events.sort((a, b) => (a.sequence_number || 0) - (b.sequence_number || 0));
+  return { session_id: sessionId, events, event_count: events.length, invalid_lines: invalidLines, updated_at: updatedAt };
+}
+
+function deleteSession(store, sessionId) {
+  const file = sessionFile(store, sessionId);
+  let removed = false;
+  for (const suffix of ['.jsonl', '.sequence']) {
+    try { fs.unlinkSync(path.join(store, `${sessionId}${suffix}`)); removed = true; }
+    catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
+  return removed;
+}
+
+module.exports = { SESSION_ID, MAX_EVENT_BYTES, appendSessionEvent, listSessions, readSession, deleteSession };

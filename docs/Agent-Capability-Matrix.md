@@ -1,20 +1,23 @@
-# Codex Capability Matrix — Phase 0.1 / Codex CLI 0.175.0
+# Codex Capability Matrix — Phase 1
 
-`Available` is based on the installed CLI surface or official documentation. `Verified` means exercised against the installed Codex in an actual agent session. Mock launcher observations do not count as Codex event verification.
+Runtime availability is detected by `doctor`. Historical verification and provenance are separate; user-reported manual results are not agent-reproduced tests.
 
-| Capability | Source | Available | Verified | Timing | Limitations |
-|---|---|---|---|---|---|
-| Native CLI launch | Local CLI 0.175.0 + user report + regression test | Yes | User reports manual launch; fake CLI passes | LIVE | Native TUI parity not rerun by agent |
-| Session start/end hooks | Tag source / official docs | Yes | No | LIVE / DELAYED | Requires trust review; SessionEnd is not frontend exit |
-| Frontend attach/detach | — | Unknown | No | UNKNOWN | Not observed |
-| Native session ID | Tag source | Hook schema has `session_id` | No | LIVE | No real hook payload |
-| User prompt | Tag source / official docs | `UserPromptSubmit` | No | LIVE | Adapter stores byte count only |
-| Tool requested / args | Tag source | `PreToolUse` | No | PRE_EXECUTION | Adapter discards arguments; partial coverage |
-| Tool completed / result | Tag source | `PostToolUse` | No | POST_EXECUTION | Adapter discards result; execution outcome remains UNKNOWN |
-| Tool call ID | Tag source | `tool_use_id` in tool hooks | No | LIVE | Correlation code tested with fixtures only |
-| Approval request/result | Official docs | `PermissionRequest` documented | No | PRE_EXECUTION | No decision handling implemented |
-| Structured CLI event stream | Local CLI 0.175.0 help + one AgenZer run | `codex exec --json` | Yes (one run) | LIVE | Noninteractive; does not instrument TUI mode |
-| Historical session log | Directory metadata | Session directories exist | No | HISTORICAL | No target rollout parsed |
-| Pre-execution denial | Source/docs | Some hook control outcomes | No | PRE_EXECUTION | No policy/denial implementation or test |
-| Pause/resume | Local app-server help | App-server protocol | No | LIVE | Alternative integration, not transparent TUI tap |
-| Inspector activation | User-reported manual test | Loopback server works per report | Partial (user report) | DELAYED (3s refresh) | No real event rendered |
+| Capability | Runtime availability | Verification | Condition / limitation |
+|---|---|---|---|
+| Native CLI launch | Detected executable | SYNTHETIC_TEST; USER_REPORTED_MANUAL_TEST | argv/exit regression tested with fake CLI; TTY parity reported, not repeated this turn |
+| Hook event schema | Hook support feature detected | USER_REPORTED_MANUAL_TEST | Trusted project Hooks under `--no-daemon`, per Phase 1 request |
+| Shared daemon Hook routing | Unknown | NOT TESTED | Hook missing launcher context intentionally no-ops; degraded/unobserved |
+| SessionStart/SessionEnd | Adapter supports both | USER_REPORTED_MANUAL_TEST for startup path | SessionEnd not reported/reproduced; native lifecycle uses distinct event names |
+| Native session ID | Hook adapter field | USER_REPORTED_MANUAL_TEST | Report says matched; no current-turn real Hook |
+| Prompt metadata | Hook adapter field | USER_REPORTED_MANUAL_TEST | 152 byte count reported; metadata omits body |
+| PreToolUse/PostToolUse | Hook adapter supports | USER_REPORTED_MANUAL_TEST | Report says matching tool_call_id; no current-turn real Hook |
+| PermissionRequest | Adapter supported | NOT TESTED | Recorded as pending; no decision handling |
+| `codex exec --json` | `doctor` detects `--json` help | REAL_ENVIRONMENT in Phase 0.1 | One successful historical run; noninteractive only |
+| Detailed capture | Implemented in Hook/Exec adapters | SYNTHETIC_TEST | Real Codex detailed capture not tested |
+| Session logs/transcripts | Unknown | NOT IMPLEMENTED | No private rollout parser or history scan |
+| Exact correlation | Implemented for native IDs | SYNTHETIC_TEST + USER_REPORTED_MANUAL_TEST | Cross-source observations kept distinct; no fuzzy match |
+| Local Inspector API | Implemented | SYNTHETIC_TEST only this turn | Socket bind returned EPERM in sandbox; real listener/UI not independently verified |
+| Data store | JSONL implemented | SYNTHETIC_TEST | Concurrent appends, UUID/path validation, local deletion tested |
+| Pre-execution denial/pause/resume | Unavailable | NOT IMPLEMENTED | No runtime control endpoint |
+
+Inspector refresh interval is 1 second by implementation; it is not a measured end-to-end latency.
