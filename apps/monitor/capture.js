@@ -49,6 +49,21 @@ function captureDetails(event, source, input, mode = 'metadata') {
     const item = input.item && typeof input.item === 'object' ? input.item : {};
     for (const key of ['command', 'output', 'aggregated_output', 'text', 'content', 'exit_code']) if (item[key] !== undefined) details[key] = item[key];
     if (input.type === 'item.completed' && item.type === 'agent_message' && typeof item.text === 'string') details.agent_message = item.text;
+  } else if (source === 'codex_app_server') {
+    const params = input.params && typeof input.params === 'object' ? input.params : {};
+    const item = input.item && typeof input.item === 'object' ? input.item : {};
+    if (input.method === 'turn/start' || input.method === 'turn/steer' || input.type === 'turn/start' || input.type === 'turn/steer') {
+      const inputs = Array.isArray(params.input) ? params.input : [];
+      const text = inputs.filter(entry => entry && entry.type === 'text' && typeof entry.text === 'string').map(entry => entry.text).join('\n');
+      if (text) details.prompt = text;
+    }
+    if (event.event_type === 'TOOL_STARTED' && typeof item.command === 'string') details.command = item.command;
+    if (event.event_type === 'TOOL_COMPLETED') {
+      if (typeof item.aggregatedOutput === 'string') details.aggregated_output = item.aggregatedOutput;
+      else if (typeof item.output === 'string') details.output = item.output;
+      if (typeof item.exitCode === 'number') details.exit_code = item.exitCode;
+    }
+    if (event.event_type === 'AGENT_RESPONSE' && typeof item.text === 'string') details.agent_message = item.text;
   }
   const filtered = bounded(details);
   event.payload.details = filtered.value;

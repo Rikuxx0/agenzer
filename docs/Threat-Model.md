@@ -1,4 +1,6 @@
-# Threat Model — AgenZer Phase 1
+# Threat Model — AgenZer
+
+This document records the Phase 1 boundaries. The Engine, prediction, alert, and notification additions are assessed in [Phase 3 Security Assessment](phase-3/Security-Assessment.md).
 
 ## Assets and boundaries
 

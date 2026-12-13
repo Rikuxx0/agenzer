@@ -39,7 +39,7 @@ function appendSessionEvent(store, sessionId, event) {
     let previous = 0;
     try { previous = Number(fs.readFileSync(seqPath, 'utf8')) || 0; } catch (error) { if (error.code !== 'ENOENT') throw error; }
     const next = previous + 1;
-    const value = { ...event, sequence_number: next };
+    const value = { ...event, sequence_number: next, persisted_at: new Date().toISOString() };
     const line = `${JSON.stringify(value)}\n`;
     if (Buffer.byteLength(line) > MAX_EVENT_BYTES) throw new Error('event exceeds 1 MiB limit');
     const tmp = `${seqPath}.${process.pid}.${randomUUID()}.tmp`;
@@ -47,7 +47,12 @@ function appendSessionEvent(store, sessionId, event) {
     fs.renameSync(tmp, seqPath);
     const logFlags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | (fs.constants.O_NOFOLLOW || 0);
     const fd = fs.openSync(logPath, logFlags, 0o600);
-    try { fs.writeSync(fd, line); } finally { fs.closeSync(fd); }
+    try {
+      value.persisted_at = new Date().toISOString();
+      const appendLine = `${JSON.stringify(value)}\n`;
+      if (Buffer.byteLength(appendLine) > MAX_EVENT_BYTES) throw new Error('event exceeds 1 MiB limit');
+      fs.writeSync(fd, appendLine);
+    } finally { fs.closeSync(fd); }
     fs.chmodSync(logPath, 0o600);
     return value;
   } finally {

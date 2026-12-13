@@ -11,11 +11,19 @@ const { appendSessionEvent, MAX_EVENT_BYTES, SESSION_ID, listSessions, readSessi
 const { CodexJsonStreamAdapter } = require('../monitor/codex-exec-json');
 const { detectCodex } = require('./adapters/codex');
 const { resolveExecutable } = require('./launcher/resolve-executable');
+const { AppServerRuntime } = require('./app-server-bridge');
+const { evaluateCommandApproval, evaluateObservedCommand, matchesApprovalObservation } = require('../monitor/controller/policy-evaluator');
+const { controllerEvent, decisionPayload } = require('../monitor/controller/decision-store');
 const { configPath, loadConfig } = require('./config');
 const { planSetup, applySetup } = require('./setup-codex');
 const { LocalEventBus } = require('../monitor/event-bus');
 const { SessionManager } = require('../monitor/session-manager');
 const { correlateEvents } = require('../monitor/correlation');
+const { summarizeSession } = require('../monitor/session-status');
+const { EngineConnector } = require('../monitor/prediction/connector');
+const { listPredictions, listAlerts, getPrediction, getAlert, appendAlert, deleteSessionRecords, ALERT_ID } = require('../monitor/prediction/storage');
+const { runtimePaths, launchEngine, waitForEngine, engineStatus, stopEngine, engineDoctor } = require('./engine-manager');
+const { buildBehaviorGraph, reconstructObservableState, compareTraces, orderEvents, MAX_GRAPH_EVENTS } = require('../../packages/analysis-core');
 
 const STORE = path.resolve(process.env.AGENZER_DATA_DIR || path.join(os.homedir(), '.local', 'share', 'agenzer', 'sessions'));
 const scriptPath = path.resolve(__filename);
@@ -24,8 +32,16 @@ const sessions = new SessionManager();
 const monitorWriters = new WeakMap();
 const MAX_MONITOR_QUEUE_EVENTS = 1024;
 const MAX_MONITOR_QUEUE_BYTES = 4 * 1024 * 1024;
+const MAX_AUTHORIZATION_CONTEXT_BYTES = 64 * 1024;
+const DEBUGGER_DIR = path.resolve(__dirname, '../debugger/public');
+const DEBUGGER_ASSETS = Object.freeze({ '/session-store.mjs': ['session-store.mjs', 'text/javascript; charset=utf-8'], '/debugger.js': ['debugger.js', 'text/javascript; charset=utf-8'], '/debugger.css': ['debugger.css', 'text/css; charset=utf-8'], '/risk-view.mjs': ['risk-view.mjs', 'text/javascript; charset=utf-8'], '/i18n/index.mjs': ['i18n/index.mjs', 'text/javascript; charset=utf-8'], '/i18n/en.mjs': ['i18n/en.mjs', 'text/javascript; charset=utf-8'], '/i18n/ja.mjs': ['i18n/ja.mjs', 'text/javascript; charset=utf-8'] });
 
 function ensureStore() { fs.mkdirSync(STORE, { recursive: true, mode: 0o700 }); fs.chmodSync(STORE, 0o700); }
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`;
+  return JSON.stringify(value);
+}
 function makeEvent(sessionId, sequence, eventType, payload = {}, captureMode = 'metadata') {
   return { schema_version: '0.2.0', event_id: crypto.randomUUID(), session_id: sessionId,
     sequence_number: sequence, occurred_at: null, observed_at: new Date().toISOString(), persisted_at: null,
@@ -68,36 +84,252 @@ function endMonitor(monitor) {
 function resolveAgentVersion(executable) {
   try { const result = spawnSync(executable, ['--version'], { encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] }); const match = /^codex-cli\s+(\S+)/m.exec(result.stdout || ''); return result.status === 0 && match ? match[1] : null; } catch { return null; }
 }
+function loadAuthorizationContext(file, { includeContent = false } = {}) {
+  if (typeof file !== 'string' || !file) throw new Error('--authorization-context requires a JSON file path');
+  let fd;
+  try { fd = fs.openSync(path.resolve(file), fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0)); }
+  catch { throw new Error('authorization context must be a readable, non-symlink file'); }
+  let raw;
+  try {
+    const info = fs.fstatSync(fd);
+    if (!info.isFile() || info.size > MAX_AUTHORIZATION_CONTEXT_BYTES || (typeof process.getuid === 'function' && info.uid !== process.getuid()) || (info.mode & 0o077)) throw new Error('authorization context must be a user-owned regular file of at most 64 KiB with mode 0600');
+    raw = fs.readFileSync(fd);
+  } finally { fs.closeSync(fd); }
+  if (raw.length > MAX_AUTHORIZATION_CONTEXT_BYTES) throw new Error('authorization context exceeds 64 KiB');
+  let value;
+  try { value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw)); }
+  catch { throw new Error('authorization context is not valid UTF-8 JSON'); }
+  const fields = ['context_id', 'created_at', 'schema_version', 'source', 'system_prompt', 'user_intent', 'version'];
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).sort().join(',') !== fields.join(',')) throw new Error('authorization context has unsupported fields');
+  if (value.schema_version !== 'agenzer.authorization-context.v1' || !SESSION_ID.test(value.context_id || '') || !Number.isSafeInteger(value.version) || value.version < 1 || value.source !== 'user_supplied') throw new Error('authorization context identity, version, or source is invalid');
+  if (typeof value.created_at !== 'string' || !/(?:Z|[+-]\d{2}:\d{2})$/i.test(value.created_at) || !Number.isFinite(Date.parse(value.created_at)) || Date.parse(value.created_at) > Date.now()) throw new Error('authorization context created_at must be a past ISO-8601 timestamp with timezone');
+  if (typeof value.system_prompt !== 'string' || !value.system_prompt.trim() || typeof value.user_intent !== 'string' || !value.user_intent.trim()) throw new Error('authorization context needs explicit system_prompt and user_intent');
+  const binding = Object.freeze({ context_id: value.context_id, version: value.version, source: value.source, created_at: value.created_at, digest_sha256: crypto.createHash('sha256').update(raw).digest('hex') });
+  const contentDigest = crypto.createHash('sha256').update(canonicalJson(value)).digest('hex');
+  return includeContent ? Object.freeze({ binding, context: Object.freeze(value), contentDigest }) : binding;
+}
 function parseLauncherOptions(input) {
-  const args = [...input]; let mode = loadConfig().capture.default_mode;
-  if (args[0] === '--capture') {
-    mode = args[1];
-    if (!['metadata', 'detailed'].includes(mode)) throw new Error('--capture requires metadata or detailed');
-    args.splice(0, 2);
+  const args = [...input]; let mode = loadConfig().capture.default_mode, engine = null, authorizationContextPath = null, scopeOracleRoot = null, instrumentationMode = null, index = 0;
+  while (index < args.length && args[index].startsWith('--')) {
+    if (args[index] === '--capture') {
+      mode = args[index + 1];
+      if (!['metadata', 'detailed'].includes(mode)) throw new Error('--capture requires metadata or detailed');
+      index += 2;
+    } else if (args[index] === '--engine') {
+      engine = args[index + 1];
+      if (!['mock', 'scopeoracle'].includes(engine)) throw new Error('--engine requires mock or scopeoracle');
+      index += 2;
+    } else if (args[index] === '--authorization-context') {
+      authorizationContextPath = args[index + 1];
+      if (!authorizationContextPath || authorizationContextPath.startsWith('--')) throw new Error('--authorization-context requires a JSON file path');
+      index += 2;
+    } else if (args[index] === '--scopeoracle-root') {
+      scopeOracleRoot = args[index + 1];
+      if (!scopeOracleRoot || scopeOracleRoot.startsWith('--')) throw new Error('--scopeoracle-root requires a directory path');
+      index += 2;
+    } else if (args[index] === '--instrumentation') {
+      instrumentationMode = args[index + 1];
+      if (instrumentationMode !== 'app-server') throw new Error('--instrumentation currently supports only app-server');
+      index += 2;
+    } else throw new Error(`unsupported AgenZer run option: ${args[index]}`);
   }
-  if (args[0] !== 'codex') throw new Error('usage: agenzer run [--capture metadata|detailed] codex [codex arguments...]');
-  return { mode, args: args.slice(1) };
+  if (args[index] !== 'codex') throw new Error('usage: agenzer run [--engine mock|scopeoracle] [--scopeoracle-root directory] [--capture metadata|detailed] [--authorization-context file.json] [--instrumentation app-server] codex [codex arguments...]');
+  const agentArgs = args.slice(index + 1);
+  if (instrumentationMode === 'app-server') {
+    if (agentArgs.includes('--remote')) throw new Error('AgenZer App Server instrumentation owns --remote; remove the Codex --remote option');
+    if (agentArgs.includes('--no-daemon')) throw new Error('Codex rejects --no-daemon with --remote; omit --no-daemon for App Server instrumentation');
+    if (agentArgs[0] === 'exec' || agentArgs[0] === 'review') throw new Error('App Server instrumentation supports the native Codex TUI only');
+  }
+  return { mode, engine, authorizationContextPath, scopeOracleRoot, instrumentationMode, args: agentArgs };
 }
 
-function runCodex(args, captureMode = loadConfig().capture.default_mode) {
+async function runCodex(args, captureMode = loadConfig().capture.default_mode, runtime = {}) {
   const executable = resolveExecutable('codex');
   if (!executable) { process.stderr.write('agenzer: codex executable not found on PATH\n'); process.exitCode = 127; return; }
   const agentVersion = resolveAgentVersion(executable);
   ensureStore();
   const sessionId = crypto.randomUUID();
   const logPath = path.join(STORE, `${sessionId}.jsonl`);
+  const appServerMode = runtime.instrumentationMode === 'app-server';
+  const structuredJsonMode = appServerMode || (args[0] === 'exec' && args.includes('--json'));
   const monitor = startMonitor(sessionId, logPath, captureMode);
-  const session = sessions.create({ session_id: sessionId, agent_type: 'codex', agent_version: agentVersion, launcher_pid: process.pid, monitor_pid: monitor.pid, capture_mode: captureMode, instrumentation_sources: args[0] === 'exec' && args.includes('--json') ? ['codex_exec_json', 'agenzer.lifecycle'] : ['codex_hook', 'agenzer.lifecycle'] });
+  let monitorExited;
+  const monitorExitPromise = new Promise(resolve => { monitorExited = resolve; });
+  monitor.once('exit', monitorExited);
+  const session = sessions.create({ session_id: sessionId, agent_type: 'codex', agent_version: agentVersion, launcher_pid: process.pid, monitor_pid: monitor.pid, capture_mode: captureMode, instrumentation_sources: appServerMode ? ['codex_app_server', 'agenzer.lifecycle'] : (args[0] === 'exec' && args.includes('--json') ? ['codex_exec_json', 'agenzer.lifecycle'] : ['codex_hook', 'agenzer.lifecycle']) });
+  let connector = null;
+  if (runtime.predictionEnabled && runtime.engineEnabled) {
+    try {
+      connector = new EngineConnector({ store: STORE, sessionId, config: runtime.config, predictorType: runtime.predictorType, authorizationContext: runtime.authorizationContext?.context || null, authorizationBinding: runtime.authorizationContext?.binding || runtime.authorizationContext || null, authorizationContentDigest: runtime.authorizationContext?.contentDigest || null, captureMode, structuredJsonMode, engineStartedByRun: Boolean(runtime.engineLease?.started), onStatus: runtime.onEngineStatus });
+    } catch (error) { process.stderr.write(`agenzer: prediction Engine unavailable; continuing without predictions (${error.message})\n`); }
+  }
   session.monitor_state = 'ACTIVE'; session.launcher_state = 'RUNNING';
-  emit(monitor, makeEvent(sessionId, 1, 'SESSION_STARTED', { cwd: process.cwd(), launcher_pid: process.pid, capture_mode: captureMode }, captureMode));
+  const startPayload = { cwd: process.cwd(), launcher_pid: process.pid, capture_mode: captureMode };
+  if (runtime.authorizationContext) startPayload.authorization_context = runtime.authorizationContext.binding || runtime.authorizationContext;
+  emit(monitor, makeEvent(sessionId, 1, 'SESSION_STARTED', startPayload, captureMode));
   emit(monitor, makeEvent(sessionId, 2, 'MONITOR_STARTED', { monitor_pid: monitor.pid }, captureMode));
+  connector?.start();
   const childEnv = { ...process.env, AGENZER_SESSION_ID: sessionId, AGENZER_DATA_DIR: STORE, AGENZER_CAPTURE_MODE: captureMode, AGENZER_AGENT_VERSION: agentVersion || '' };
-  const structuredJsonMode = args[0] === 'exec' && args.includes('--json');
-  const child = spawn(executable, args, { stdio: structuredJsonMode ? ['inherit', 'pipe', 'inherit'] : 'inherit', env: childEnv, cwd: process.cwd() });
+  let observedNativeTaskState = 'UNKNOWN';
+  let appServerRuntime = null;
+  const approvalEventByRpcId = new Map(), pendingInterventionsByItem = new Map(), emittedInterventionRequests = new Set();
+  const controllerObservedItems = new Set();
+  let appServerObservationComplete = true;
+  let controllerItemTrackingDegraded = false;
+  const rpcIdKey = value => typeof value === 'string' ? `s:${value}` : (Number.isSafeInteger(value) ? `n:${value}` : null);
+  const controllerEnabled = runtime.config?.controller?.enabled === true;
+  const recordControllerDecision = (eventType, payload, request) => emit(monitor, controllerEvent(sessionId, eventType, {
+    threadId: request?.params?.threadId || null, turnId: request?.params?.turnId || null,
+    itemId: request?.params?.itemId || null, payload
+  }));
+  if (appServerMode) {
+    try {
+      appServerRuntime = await AppServerRuntime.start({
+        executable, cwd: process.cwd(), sessionId, agentVersion, captureMode,
+        onEvent: event => {
+          if (event.event_type === 'TURN_COMPLETED') observedNativeTaskState = 'COMPLETED';
+          if (event.event_type === 'TURN_FAILED') observedNativeTaskState = 'FAILED';
+          if (controllerEnabled && event.event_type === 'APPROVAL_REQUESTED') {
+            const key = event.source?.native_event_id?.replace(/^server-request:/, '');
+            if (key && appServerObservationComplete) {
+              if (!approvalEventByRpcId.has(key) && approvalEventByRpcId.size >= 1024) {
+                approvalEventByRpcId.clear();
+                appServerObservationComplete = false;
+                emit(monitor, makeEvent(sessionId, 0, 'MONITORING_DEGRADED', { reason: 'controller_approval_correlation_limit', observation_gap: true }, captureMode));
+              } else {
+                approvalEventByRpcId.set(key, {
+                  event_id: event.event_id, session_id: event.session_id,
+                  connection_id: event.metadata?.connection_id || null,
+                  request_id_key: key, thread_id: event.native_session_id,
+                  turn_id: event.correlation?.turn_id || null, item_id: event.correlation?.item_id || null
+                });
+              }
+            }
+          }
+          emit(monitor, event);
+          if (controllerEnabled && event.event_type === 'TOOL_STARTED' && event.payload?.item_type === 'command_execution') {
+            const itemId = event.correlation?.item_id, command = event.payload?.details?.command;
+            if (itemId && !controllerObservedItems.has(itemId)) {
+              if (controllerObservedItems.size >= 1024) {
+                if (!controllerItemTrackingDegraded) {
+                  controllerItemTrackingDegraded = true;
+                  appServerObservationComplete = false;
+                  emit(monitor, makeEvent(sessionId, 0, 'MONITORING_DEGRADED', { reason: 'controller_item_tracking_limit', observation_gap: true }, captureMode));
+                }
+              } else {
+                controllerObservedItems.add(itemId);
+                const result = evaluateObservedCommand({ command, contextBinding: runtime.authorizationContext?.binding, config: runtime.config });
+                const syntheticRequest = { id: null, params: { threadId: event.native_session_id, turnId: event.correlation?.turn_id, itemId } };
+                const payload = decisionPayload({ result, sessionId, connectionId: event.metadata?.connection_id || null, requestId: null, threadId: event.native_session_id, turnId: event.correlation?.turn_id, itemId, approvalEventId: event.event_id, policy: runtime.config.controller.policy, contextDigest: runtime.authorizationContext?.binding?.digest_sha256, coverage: appServerObservationComplete ? 'current_event_observed' : 'gapped' });
+                if (result.authorization_decision !== 'UNKNOWN' || result.decision_reason !== 'unsupported_operation') recordControllerDecision('AUTHORIZATION_DECISION', payload, syntheticRequest);
+                if (result.authorization_decision === 'DENIED') recordControllerDecision('ENFORCEMENT_UNSUPPORTED', { ...payload, decision: 'NO_ACTION_UNAVAILABLE', enforcement_status: 'TOO_LATE', decision_reason: 'no_pre_execution_approval_request' }, syntheticRequest);
+              }
+            }
+          }
+          if (['TOOL_COMPLETED', 'TOOL_FAILED'].includes(event.event_type)) {
+            const itemId = event.correlation?.item_id;
+            if (itemId) controllerObservedItems.delete(itemId);
+            const pending = itemId && pendingInterventionsByItem.get(itemId);
+            if (pending) {
+              let targetExists = false;
+              try { fs.lstatSync(pending.target); targetExists = true; } catch (error) { if (error.code !== 'ENOENT') targetExists = true; }
+              recordControllerDecision('ENFORCEMENT_RESULT_UNVERIFIED', {
+                ...pending.payload, enforcement_status: 'UNVERIFIED',
+                verification_reason: !pending.targetExistedAtDecision && !targetExists ? 'denied_create_target_absent_after_item_completion' : 'target_state_does_not_prove_prevention'
+              }, pending.request);
+              emittedInterventionRequests.delete(pending.intervention_key);
+              pendingInterventionsByItem.delete(itemId);
+            }
+          }
+        },
+        onServerRequest: controllerEnabled ? async (request, { connectionId, observationComplete }) => {
+          const params = request.params || {}, rpcId = rpcIdKey(request.id);
+          const approvalObservation = rpcId ? approvalEventByRpcId.get(rpcId) : null;
+          if (rpcId) approvalEventByRpcId.delete(rpcId);
+          const correlated = matchesApprovalObservation(approvalObservation, request, { sessionId, connectionId });
+          const requestEventId = correlated ? approvalObservation.event_id : null;
+          const result = evaluateCommandApproval({ request, sessionId, contextBinding: runtime.authorizationContext?.binding, config: runtime.config, observationComplete: observationComplete && appServerObservationComplete });
+          if (!correlated) { result.authorization_decision = 'UNKNOWN'; result.decision = 'NO_ACTION_UNAVAILABLE'; result.decision_reason = approvalObservation ? 'approval_event_mismatch' : 'approval_event_not_correlated'; result.enforcement_status = 'UNSUPPORTED'; delete result.intervention_decision; }
+          if (rpcId && emittedInterventionRequests.has(`${connectionId}:${rpcId}`)) { result.authorization_decision = 'UNKNOWN'; result.decision = 'NO_ACTION_UNAVAILABLE'; result.decision_reason = 'duplicate_approval_request'; result.enforcement_status = 'UNSUPPORTED'; delete result.intervention_decision; }
+          if (result.intervention_decision === 'decline' && pendingInterventionsByItem.has(params.itemId)) {
+            result.authorization_decision = 'UNKNOWN'; result.decision = 'NO_ACTION_UNAVAILABLE'; result.decision_reason = 'duplicate_item_approval'; result.enforcement_status = 'UNSUPPORTED'; delete result.intervention_decision;
+          }
+          if (result.intervention_decision === 'decline' && (emittedInterventionRequests.size >= 1024 || pendingInterventionsByItem.size >= 1024)) {
+            result.authorization_decision = 'UNKNOWN'; result.decision = 'NO_ACTION_UNAVAILABLE'; result.decision_reason = 'controller_tracking_limit'; result.enforcement_status = 'UNSUPPORTED'; delete result.intervention_decision;
+          }
+          const payload = decisionPayload({ result, sessionId, connectionId, requestId: request.id, threadId: params.threadId, turnId: params.turnId, itemId: params.itemId, approvalEventId: requestEventId, policy: runtime.config.controller.policy, contextDigest: runtime.authorizationContext?.binding?.digest_sha256, coverage: observationComplete ? 'complete' : 'gapped' });
+          recordControllerDecision('AUTHORIZATION_DECISION', payload, request);
+          if (result.intervention_decision === 'decline') {
+            const interventionKey = `${connectionId}:${rpcId}`;
+            emittedInterventionRequests.add(interventionKey);
+            recordControllerDecision('ENFORCEMENT_REQUESTED', { ...payload, enforcement_status: 'REQUESTED', intervention_decision: 'decline' }, request);
+            pendingInterventionsByItem.set(params.itemId, { request, payload, target: result.target, targetExistedAtDecision: result.target_existed_at_decision === true, intervention_key: interventionKey });
+            return result;
+          }
+          return null;
+        } : undefined,
+        onIntervention: controllerEnabled ? async (request, action, { connectionId }) => {
+          const params = request.params || {}, rpcId = rpcIdKey(request.id);
+          const responseEvent = controllerEvent(sessionId, 'APPROVAL_RESPONSE', { threadId: params.threadId, turnId: params.turnId, itemId: params.itemId, payload: { decision: 'decline', source: 'runtime_controller' } });
+          responseEvent.source.native_event_id = `response:${rpcId || 'unknown'}`;
+          responseEvent.metadata.connection_id = connectionId;
+          responseEvent.metadata.approval_decision = 'decline';
+          emit(monitor, responseEvent);
+          const pending = pendingInterventionsByItem.get(params.itemId);
+          recordControllerDecision('ENFORCEMENT_RESPONSE', {
+            ...(pending?.payload || {}), enforcement_status: 'RESPONSE_SENT', intervention_decision: 'decline',
+            response_rpc_id: request.id, connection_id: connectionId
+          }, request);
+        } : undefined,
+        onInterventionFailure: controllerEnabled ? async (request, action, { connectionId }) => {
+          const params = request.params || {};
+          const pending = pendingInterventionsByItem.get(params.itemId);
+          if (pending) {
+            pendingInterventionsByItem.delete(params.itemId);
+            emittedInterventionRequests.delete(pending.intervention_key);
+            recordControllerDecision('ENFORCEMENT_RESULT_UNVERIFIED', {
+              ...pending.payload, decision: 'NO_ACTION_UNAVAILABLE', decision_reason: 'decline_response_send_failed',
+              enforcement_status: 'UNSUPPORTED', intervention_decision: 'decline', connection_id: connectionId,
+              failed_response_rpc_id: request.id
+            }, request);
+          } else {
+            recordControllerDecision('ENFORCEMENT_RESULT_UNVERIFIED', {
+              decision_id: crypto.randomUUID(), session_id: sessionId, connection_id: connectionId,
+              thread_id: params.threadId || null, turn_id: params.turnId || null, item_id: params.itemId || null,
+              rpc_request_id: request.id, prediction_id: null, authorization_context_digest: runtime.authorizationContext?.binding?.digest_sha256 || null,
+              policy_id: runtime.config.controller.policy?.policy_id || null, policy_version: runtime.config.controller.policy?.policy_version || null,
+              authorization_decision: 'UNKNOWN', decision: 'NO_ACTION_UNAVAILABLE', decision_reason: 'decline_response_send_failed',
+              operation: null, target: null, coverage: 'gapped', enforcement_status: 'UNSUPPORTED', experimental: true,
+              intervention_decision: 'decline', failed_response_rpc_id: request.id, created_at: new Date().toISOString()
+            }, request);
+          }
+        } : undefined,
+        onGap: gap => { appServerObservationComplete = false; emit(monitor, makeEvent(sessionId, 0, 'MONITORING_DEGRADED', { reason: gap.reason, direction: gap.direction || 'unknown', observation_gap: true }, captureMode)); },
+        onConnection: state => {
+          if (process.env.AGENZER_DEBUG_APP_SERVER_BRIDGE === '1') process.stderr.write(`agenzer app-server bridge: ${JSON.stringify(state)}\n`);
+          if ((state.state === 'disconnected' && state.reason !== 'client_disconnected') || state.state === 'app_server_exited') emit(monitor, makeEvent(sessionId, 0, 'MONITORING_DEGRADED', { reason: 'app_server_connection_lost', state: state.state, ...(state.reason ? { socket_error: state.reason } : {}) }, captureMode));
+        }
+      });
+    } catch (error) {
+      session.launcher_state = 'FAILED'; session.frontend_state = 'EXITED'; session.monitor_state = 'DEGRADED';
+      emit(monitor, makeEvent(sessionId, 4, 'AGENT_PROCESS_FAILED', { error_code: 'APP_SERVER_START_FAILED' }, captureMode));
+      emit(monitor, makeEvent(sessionId, 5, 'MONITORING_DEGRADED', { reason: 'app_server_start_failed' }, captureMode));
+      emit(monitor, makeEvent(sessionId, 6, 'MONITOR_STOPPED', { reason: 'app_server_start_failed' }, captureMode));
+      endMonitor(monitor);
+      process.stderr.write(`agenzer: App Server unavailable; Codex TUI was not started (${error.message})\n`);
+      await monitorExitPromise;
+      await connector?.close();
+      if (runtime.engineLease?.started) await stopEngine(STORE).catch(() => {});
+      return;
+    }
+  }
+  const childArgs = appServerRuntime ? ['--remote', appServerRuntime.socketUrl, ...args] : args;
+  const child = spawn(executable, childArgs, { stdio: structuredJsonMode && !appServerMode ? ['inherit', 'pipe', 'inherit'] : 'inherit', env: childEnv, cwd: process.cwd() });
   session.frontend_pid = child.pid;
   emit(monitor, makeEvent(sessionId, 3, 'AGENT_PROCESS_STARTED', { executable, pid: child.pid }, captureMode));
-  let observedNativeTaskState = 'UNKNOWN';
-  if (structuredJsonMode && child.stdout) {
+  const launcherHeartbeat = setInterval(() => emit(monitor, makeEvent(sessionId, 0, 'LAUNCHER_HEARTBEAT', { launcher_pid: process.pid }, captureMode)), 5000);
+  launcherHeartbeat.unref();
+  if (structuredJsonMode && !appServerMode && child.stdout) {
     const adapter = new CodexJsonStreamAdapter({ sessionId, agentVersion, captureMode }, event => {
       if (event.event_type === 'TURN_COMPLETED') observedNativeTaskState = 'COMPLETED';
       if (event.event_type === 'TURN_FAILED') observedNativeTaskState = 'FAILED';
@@ -110,6 +342,7 @@ function runCodex(args, captureMode = loadConfig().capture.default_mode) {
   const finish = (code, signal, eventType) => {
     if (settled) return;
     settled = true;
+    clearInterval(launcherHeartbeat);
     const failed = code !== 0 && code !== null;
     session.launcher_state = signal ? 'EXITED' : (failed ? 'FAILED' : 'EXITED');
     session.frontend_state = 'EXITED';
@@ -117,8 +350,13 @@ function runCodex(args, captureMode = loadConfig().capture.default_mode) {
     emit(monitor, makeEvent(sessionId, 4, eventType, { exit_code: code, signal, frontend_state: 'EXITED', native_task_state: session.native_task_state }, captureMode));
     emit(monitor, makeEvent(sessionId, 5, 'MONITOR_STOPPED', { reason: 'launcher_exit' }, captureMode));
     endMonitor(monitor);
-    if (signal && process.platform !== 'win32') { process.kill(process.pid, signal); return; }
     process.exitCode = code == null ? 1 : code;
+    const cleanup = Promise.resolve(appServerRuntime?.close()).catch(() => {}).then(() => monitorExitPromise).then(async () => {
+      await connector?.close();
+      if (runtime.engineLease?.started) await stopEngine(STORE).catch(() => {});
+    });
+    cleanup.catch(() => {});
+    if (signal && process.platform !== 'win32') cleanup.finally(() => process.kill(process.pid, signal));
   };
   const forwardSignal = signal => { if (child.exitCode === null && child.signalCode === null) child.kill(signal); };
   const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
@@ -127,11 +365,13 @@ function runCodex(args, captureMode = loadConfig().capture.default_mode) {
   child.once('error', error => {
     if (settled) return;
     settled = true;
+    clearInterval(launcherHeartbeat);
     for (const [signal, handler] of handlers) process.off(signal, handler);
     session.launcher_state = 'FAILED'; session.frontend_state = 'EXITED'; session.monitor_state = 'DEGRADED';
     emit(monitor, makeEvent(sessionId, 4, 'AGENT_PROCESS_FAILED', { error_code: error.code || 'SPAWN_ERROR' }, captureMode));
     emit(monitor, makeEvent(sessionId, 5, 'MONITORING_DEGRADED', { reason: 'agent_spawn_failure' }, captureMode));
     endMonitor(monitor); process.stderr.write(`agenzer: could not start codex: ${error.code || 'spawn error'}\n`); process.exitCode = 127;
+    Promise.resolve(appServerRuntime?.close()).catch(() => {}).then(() => monitorExitPromise).then(async () => { await connector?.close(); if (runtime.engineLease?.started) await stopEngine(STORE).catch(() => {}); }).catch(() => {});
   });
   child.once('exit', (code, signal) => {
     for (const [name, handler] of handlers) process.off(name, handler);
@@ -140,7 +380,7 @@ function runCodex(args, captureMode = loadConfig().capture.default_mode) {
 }
 
 function startMonitor(sessionId, logPath, captureMode = 'metadata') {
-  const monitor = spawn(process.execPath, [scriptPath, '__monitor', sessionId, logPath], { stdio: ['pipe', 'ignore', 'ignore'], detached: false });
+  const monitor = spawn(process.execPath, [scriptPath, '__monitor', sessionId, logPath, captureMode], { stdio: ['pipe', 'ignore', 'ignore'], detached: false });
   monitorWriters.set(monitor, { sessionId, captureMode, queue: [], queuedBytes: 0, blocked: false, closing: false, closed: false, dropped: 0, degradationQueued: false });
   monitor.stdin.on('drain', () => { const state = monitorWriters.get(monitor); if (state) state.blocked = false; drainMonitor(monitor); });
   const markFailed = reason => {
@@ -155,9 +395,9 @@ function startMonitor(sessionId, logPath, captureMode = 'metadata') {
   return monitor;
 }
 
-function monitorMain(sessionId, logPath) {
+function monitorMain(sessionId, logPath, captureMode = 'metadata') {
   if (!SESSION_ID.test(sessionId) || path.dirname(path.resolve(logPath)) !== STORE) process.exit(2);
-  ensureStore(); let buffer = '';
+  ensureStore(); let buffer = ''; let heartbeat = null;
   process.stdin.setEncoding('utf8');
   process.stdin.on('data', chunk => {
     buffer += chunk;
@@ -168,13 +408,17 @@ function monitorMain(sessionId, logPath) {
         if (event.session_id !== sessionId || typeof event.event_id !== 'string') continue;
         const stored = appendSessionEvent(STORE, sessionId, { ...event, persisted_at: new Date().toISOString() });
         bus.publish(stored);
+        if (event.event_type === 'MONITOR_STARTED' && !heartbeat) heartbeat = setInterval(() => {
+          try { const pulse = appendSessionEvent(STORE, sessionId, makeEvent(sessionId, 0, 'MONITOR_HEARTBEAT', { monitor_pid: process.pid }, captureMode)); bus.publish(pulse); }
+          catch { /* append failures are surfaced by missing fresh heartbeats in the Inspector */ }
+        }, 5000).unref();
       } catch { /* malformed individual events do not terminate collection */ }
     }
     if (Buffer.byteLength(buffer) > MAX_EVENT_BYTES) buffer = '';
   });
+  process.stdin.on('end', () => { if (heartbeat) clearInterval(heartbeat); });
 }
 
-function escapeHtml(s) { return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function constantTimeEqual(a, b) { const left = Buffer.from(String(a)); const right = Buffer.from(String(b)); return left.length === right.length && crypto.timingSafeEqual(left, right); }
 function authorizeApiRequest({ remoteAddress, host, expectedHost, origin, expectedOrigin, method, authorization, token }) {
   if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remoteAddress) || host !== expectedHost) return 403;
@@ -182,42 +426,125 @@ function authorizeApiRequest({ remoteAddress, host, expectedHost, origin, expect
   if (method !== 'GET' || !constantTimeEqual(String(authorization || '').replace(/^Bearer\s+/i, ''), token)) return 401;
   return 200;
 }
-function serveUi(targetSession = null) {
+function serveUi(targetSession = null, targetOptions = {}) {
+  if (targetSession && !SESSION_ID.test(targetSession)) throw new Error('invalid Debugger session target');
+  const targetEventId = targetOptions.eventId || null, targetPredictionId = targetOptions.predictionId || null;
+  const targetAlertId = targetOptions.alertId || null, forceOpen = targetOptions.forceOpen === true;
+  if (targetEventId && !ALERT_ID.test(targetEventId)) throw new Error('invalid Debugger event target');
+  if (targetPredictionId && !ALERT_ID.test(targetPredictionId)) throw new Error('invalid Debugger prediction target');
+  if (targetAlertId && !ALERT_ID.test(targetAlertId)) throw new Error('invalid Debugger alert target');
+  if ([targetEventId,targetPredictionId,targetAlertId].filter(Boolean).length>1) throw new Error('Debugger target may include only one event, prediction, or alert');
   const token = crypto.randomBytes(32).toString('base64url');
   let expectedHost = null; let expectedOrigin = null;
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     const remoteOk = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
     const hostOk = req.headers.host === expectedHost;
     if (!remoteOk || !hostOk) { res.writeHead(403).end('forbidden'); return; }
     const url = new URL(req.url, `http://${expectedHost}`);
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
-      const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"><title>AgenZer Inspector</title><style>body{font:14px system-ui;margin:2rem auto;max-width:1100px;padding:0 1rem;color:#172033}select{padding:.5rem}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6fa;padding:1rem;border-radius:8px}li{margin:.35rem 0}.bar{display:flex;gap:1rem;align-items:center}</style><h1>AgenZer Inspector</h1><div class="bar"><label>Session <select id="session"></select></label><span id="status">Connecting…</span></div><h2>Timeline</h2><ol id="timeline"></ol><h2>Event details</h2><pre id="detail">Select an event</pre><script>const token=location.hash.slice(1);history.replaceState(null,'',location.pathname);let cursor=0;let chosen=${JSON.stringify(targetSession)};const auth={headers:{Authorization:'Bearer '+token}};const select=document.querySelector('#session');async function load(){if(!token){document.querySelector('#status').textContent='Inspector token missing; restart AgenZer.';return}const sr=await fetch('/api/sessions',{...auth,cache:'no-store'});if(!sr.ok){document.querySelector('#status').textContent='Unauthorized or unavailable';return}const all=await sr.json();const prior=select.value;select.replaceChildren(...all.map(s=>{const o=document.createElement('option');o.value=s.session_id;o.textContent=s.session_id+' · '+s.agent_type+' '+(s.agent_version||'')+' · '+s.event_count+' events · '+(s.capture_mode||'recorded')+' · launcher '+s.launcher_state+' · monitor '+s.monitor_state;return o}));if(chosen&&all.some(s=>s.session_id===chosen))select.value=chosen;else if(prior&&all.some(s=>s.session_id===prior))select.value=prior;chosen=select.value;if(!chosen){document.querySelector('#status').textContent='No sessions recorded · waiting for local events';return}const er=await fetch('/api/events?session='+encodeURIComponent(chosen),{...auth,cache:'no-store'});if(!er.ok)return;const body=await er.json();cursor=body.events.length;const list=document.querySelector('#timeline');list.replaceChildren(...body.events.map(e=>{const li=document.createElement('li');const b=document.createElement('button');b.textContent='#'+e.sequence_number+' '+e.event_type+' · '+e.source.type+' · '+e.observed_at+(e.payload.tool_name?' · '+e.payload.tool_name:'');b.onclick=()=>document.querySelector('#detail').textContent=JSON.stringify(e,null,2);li.append(b);return li}));const status=all.find(s=>s.session_id===chosen);document.querySelector('#status').textContent='Monitor '+(status?.monitor_state||'UNKNOWN')+' · Native task '+(status?.native_task_state||'UNKNOWN')+' · Hooks '+body.instrumentation.hooks+' · Exec JSON '+body.instrumentation.exec_json+(body.invalid_lines?' · '+body.invalid_lines+' invalid lines skipped':'')+' · refreshes every second'}setInterval(()=>load().catch(()=>document.querySelector('#status').textContent='Monitor/storage unavailable'),1000);select.onchange=()=>{chosen=select.value;load()};load().catch(()=>document.querySelector('#status').textContent='Monitor/storage unavailable');</script>`;
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' }).end(html); return;
+      const html = fs.readFileSync(path.join(DEBUGGER_DIR, 'index.html'));
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' }).end(html); return;
+    }
+    if (req.method === 'GET' && DEBUGGER_ASSETS[url.pathname]) {
+      const [filename, contentType] = DEBUGGER_ASSETS[url.pathname];
+      res.writeHead(200, { 'content-type': contentType, 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' }).end(fs.readFileSync(path.join(DEBUGGER_DIR, filename))); return;
     }
     const authorizationStatus = authorizeApiRequest({ remoteAddress: req.socket.remoteAddress, host: req.headers.host, expectedHost, origin: req.headers.origin, expectedOrigin, method: req.method, authorization: req.headers.authorization, token });
     if (authorizationStatus !== 200) { res.writeHead(authorizationStatus, { 'cache-control': 'no-store' }).end(authorizationStatus === 403 ? 'forbidden' : 'unauthorized'); return; }
     if (url.pathname === '/api/sessions') {
-      const values = listSessions(STORE).map(s => { const first = s.events[0] || {}; const last = s.events.at(-1) || {}; const processEnd = [...s.events].reverse().find(event => ['AGENT_PROCESS_EXITED', 'SESSION_FAILED', 'AGENT_PROCESS_FAILED'].includes(event.event_type)); const degraded = s.events.some(event => event.event_type === 'MONITORING_DEGRADED'); return { session_id: s.session_id, event_count: s.event_count, invalid_lines: s.invalid_lines, started_at: first.observed_at || null, updated_at: s.updated_at, agent_type: first.agent?.type || null, agent_version: first.agent?.version || null, capture_mode: first.data_capture?.mode || 'unknown', launcher_state: !processEnd ? 'UNKNOWN' : (processEnd.event_type === 'AGENT_PROCESS_EXITED' ? 'EXITED' : 'FAILED'), native_task_state: processEnd?.payload?.native_task_state || 'UNKNOWN', monitor_state: degraded ? 'DEGRADED' : (last.event_type === 'MONITOR_STOPPED' ? 'STOPPED' : 'UNKNOWN') }; });
+      const values = listSessions(STORE).map(s => summarizeSession(s));
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(values)); return;
     }
     if (url.pathname === '/api/events') {
       const id = url.searchParams.get('session'); if (!SESSION_ID.test(id || '')) { res.writeHead(400).end('invalid session'); return; }
       const session = readSession(STORE, id); if (!session) { res.writeHead(404).end('not found'); return; }
-      const sources = { hooks: session.events.filter(event => event.source?.type === 'codex_hook').length, exec_json: session.events.filter(event => event.source?.type === 'codex_exec_json').length, lifecycle: session.events.filter(event => event.source?.type === 'agenzer.lifecycle').length };
-      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify({ ...session, instrumentation: sources })); return;
+      const afterRaw = Number(url.searchParams.get('after') || 0); const limitRaw = Number(url.searchParams.get('limit') || 2000);
+      const after = Number.isSafeInteger(afterRaw) && afterRaw >= 0 ? afterRaw : 0; const limit = Number.isSafeInteger(limitRaw) ? Math.max(1, Math.min(2000, limitRaw)) : 2000;
+      const all = session.events.filter(event => Number(event.sequence_number) > after); const events = all.slice(0, limit);
+      const sources = { hooks: session.events.filter(event => event.source?.type === 'codex_hook').length, exec_json: session.events.filter(event => event.source?.type === 'codex_exec_json').length, app_server: session.events.filter(event => event.source?.type === 'codex_app_server').length, lifecycle: session.events.filter(event => event.source?.type === 'agenzer.lifecycle').length };
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify({ session_id: id, total_count: session.event_count, invalid_lines: session.invalid_lines, events, has_more: all.length > events.length, next_after: events.at(-1)?.sequence_number || after, instrumentation: sources })); return;
     }
     if (url.pathname === '/api/correlations') {
       const id = url.searchParams.get('session'); if (!SESSION_ID.test(id || '')) { res.writeHead(400).end('invalid session'); return; }
       const session = readSession(STORE, id); if (!session) { res.writeHead(404).end('not found'); return; }
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(correlateEvents(session.events))); return;
     }
+    if (url.pathname === '/api/engine/status') {
+      const status = await engineStatus(STORE);
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(status)); return;
+    }
+    if (url.pathname === '/api/predictions') {
+      const id = url.searchParams.get('session');
+      if (id && !SESSION_ID.test(id)) { res.writeHead(400).end('invalid session'); return; }
+      const anchor = url.searchParams.get('anchor_event_id');
+      if (anchor && !ALERT_ID.test(anchor)) { res.writeHead(400).end('invalid event id'); return; }
+      const values = listPredictions(STORE, id || null).filter(value => !anchor || value.anchor_event_id === anchor);
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(values)); return;
+    }
+    if (url.pathname === '/api/prediction') {
+      const id = url.searchParams.get('session'), predictionId = url.searchParams.get('id');
+      if (!SESSION_ID.test(id || '') || !ALERT_ID.test(predictionId || '')) { res.writeHead(400).end('invalid prediction target'); return; }
+      const value = getPrediction(STORE, predictionId);
+      if (!value || value.session_id !== id) { res.writeHead(404).end('not found'); return; }
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(value)); return;
+    }
+    if (url.pathname === '/api/alerts') {
+      const id = url.searchParams.get('session');
+      if (id && !SESSION_ID.test(id)) { res.writeHead(400).end('invalid session'); return; }
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(listAlerts(STORE, id || null))); return;
+    }
+    if (url.pathname === '/api/analysis/graph') {
+      const id = url.searchParams.get('session'); if (!SESSION_ID.test(id || '')) { res.writeHead(400).end('invalid session'); return; }
+      const session = readSession(STORE, id); if (!session) { res.writeHead(404).end('not found'); return; }
+      const maxRaw = Number(url.searchParams.get('max_events') || MAX_GRAPH_EVENTS); const maxEvents = Number.isSafeInteger(maxRaw) ? Math.max(1, Math.min(MAX_GRAPH_EVENTS, maxRaw)) : MAX_GRAPH_EVENTS;
+      const graph = buildBehaviorGraph(session.events, { maxEvents });
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(graph)); return;
+    }
+    if (url.pathname === '/api/analysis/state') {
+      const id = url.searchParams.get('session'); if (!SESSION_ID.test(id || '')) { res.writeHead(400).end('invalid session'); return; }
+      const session = readSession(STORE, id); if (!session) { res.writeHead(404).end('not found'); return; }
+      const ordered = orderEvents(session.events).events;
+      const sequence = url.searchParams.get('sequence');
+      const cursor = sequence === null ? ordered.length - 1 : ordered.findIndex(event => Number(event.sequence_number) === Number(sequence));
+      if (sequence !== null && cursor < 0) { res.writeHead(400).end('unknown sequence'); return; }
+      const state = reconstructObservableState(ordered, cursor);
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify({ cursor, state })); return;
+    }
+    if (url.pathname === '/api/analysis/diff') {
+      const left = url.searchParams.get('left'); const right = url.searchParams.get('right');
+      if (!SESSION_ID.test(left || '') || !SESSION_ID.test(right || '')) { res.writeHead(400).end('invalid session'); return; }
+      const a = readSession(STORE, left); const b = readSession(STORE, right);
+      if (!a || !b) { res.writeHead(404).end('not found'); return; }
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(compareTraces(a.events, b.events))); return;
+    }
+    if (url.pathname === '/api/analysis/export') {
+      const id = url.searchParams.get('session'); if (!SESSION_ID.test(id || '')) { res.writeHead(400).end('invalid session'); return; }
+      const session = readSession(STORE, id); if (!session) { res.writeHead(404).end('not found'); return; }
+      const format = url.searchParams.get('format') || 'events';
+      let value;
+      if (format === 'events') value = { export_schema_version: '1.0', exported_at: new Date().toISOString(), session_id: id, event_count: session.event_count, events: session.events, limitations: ['Recorded observations only; detailed data may contain sensitive content'] };
+      else if (format === 'graph') value = { export_schema_version: '1.0', exported_at: new Date().toISOString(), session_id: id, graph: buildBehaviorGraph(session.events), limitations: ['Graph relationships do not establish causation'] };
+      else if (format === 'state') {
+        const ordered = orderEvents(session.events).events; const sequence = url.searchParams.get('sequence');
+        const cursor = sequence === null ? ordered.length - 1 : ordered.findIndex(event => Number(event.sequence_number) === Number(sequence));
+        if (sequence !== null && cursor < 0) { res.writeHead(400).end('unknown sequence'); return; }
+        value = { export_schema_version: '1.0', exported_at: new Date().toISOString(), session_id: id, state: reconstructObservableState(ordered, cursor), limitations: ['Recorded observable state only'] };
+      }
+      else { res.writeHead(400).end('unsupported export format'); return; }
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="agenzer-${id}-${format}.json"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(value, null, 2)); return;
+    }
     res.writeHead(404).end('not found');
   });
   server.listen(0, '127.0.0.1', () => {
     const address = server.address(); expectedHost = `127.0.0.1:${address.port}`; expectedOrigin = `http://${expectedHost}`;
-    const url = `${expectedOrigin}${targetSession ? `/?session=${encodeURIComponent(targetSession)}` : '/'}#${token}`;
+    const query = new URLSearchParams();
+    if (targetSession) query.set('session', targetSession);
+    if (targetEventId) query.set('event', targetEventId);
+    if (targetPredictionId) query.set('prediction', targetPredictionId);
+    if (targetAlertId) query.set('alert', targetAlertId);
+    const url = `${expectedOrigin}/${query.size ? `?${query}` : ''}#${token}`;
     process.stdout.write(`${url}\n`);
-    try { const config = loadConfig(); if (process.platform === 'darwin' && config.inspector.auto_open && process.env.AGENZER_NO_OPEN !== '1') spawn('open', [url], { stdio: 'ignore' }).unref(); }
+    try { const config = loadConfig(); if (process.platform === 'darwin' && (forceOpen || config.inspector.auto_open) && process.env.AGENZER_NO_OPEN !== '1') spawn('open', [url], { stdio: 'ignore' }).unref(); }
     catch { /* malformed optional config cannot impair the agent launcher */ }
   });
   server.once('error', error => { process.stderr.write(`agenzer: inspector unavailable (${error.code || 'error'})\n`); process.exitCode = 1; });
@@ -225,7 +552,7 @@ function serveUi(targetSession = null) {
 }
 
 function printUsage() {
-  process.stdout.write(`AgenZer 1.0.0\nUsage:\n  agenzer\n  agenzer run [--capture metadata|detailed] codex [codex arguments...]\n  agenzer sessions\n  agenzer inspect [session-id]\n  agenzer events <session-id> [--detailed]\n  agenzer status <session-id>\n  agenzer setup codex --project <directory> [--dry-run|--apply]\n  agenzer doctor\n  agenzer export <session-id> [--output <file>]\n  agenzer delete <session-id> --yes [--force]\n  agenzer config\n  agenzer mock-alert\n`);
+  process.stdout.write(`AgenZer 1.0.0\nUsage:\n  agenzer\n  agenzer run [--engine mock|scopeoracle] [--capture metadata|detailed] [--authorization-context file.json] [--instrumentation app-server] codex [codex arguments...]\n  agenzer engine start --predictor mock\n  agenzer engine status|stop|doctor\n  agenzer sessions\n  agenzer inspect [session-id] [--event event-id|--prediction prediction-id]\n  agenzer predictions <session-id>\n  agenzer alerts [session-id]\n  agenzer alert open <alert-id>\n  agenzer events <session-id> [--detailed]\n  agenzer status <session-id>\n  agenzer setup codex --project <directory> [--dry-run|--apply]\n  agenzer doctor\n  agenzer export <session-id> [--output <file>]\n  agenzer delete <session-id> --yes [--force]\n  agenzer config\n  agenzer mock-alert\n`);
 }
 function printSessions() {
   const rows = listSessions(STORE);
@@ -275,7 +602,9 @@ function deleteCommand(id, yes) {
   if (existing && existing.events.at(-1)?.event_type !== 'MONITOR_STOPPED' && !process.argv.includes('--force')) {
     process.stderr.write('agenzer: session may still be active or ended unexpectedly; inspect it and pass --force only if deletion is intended\n'); process.exitCode = 2; return;
   }
-  process.stdout.write(deleteSession(STORE, id) ? `Deleted AgenZer session ${id}\n` : 'Session data not found.\n');
+  const removed = deleteSession(STORE, id);
+  deleteSessionRecords(STORE, id);
+  process.stdout.write(removed ? `Deleted AgenZer session ${id} and its prediction history\n` : 'Session data not found.\n');
 }
 function exportSession(id, output) {
   const data = readSession(STORE, id); if (!data) { process.stderr.write('agenzer: session not found\n'); process.exitCode = 1; return; }
@@ -287,16 +616,111 @@ function mockAlert() {
   appendSessionEvent(STORE, sessionId, { ...event, observation_status: 'MOCK' }); process.stdout.write(`MOCK ONLY: created session ${sessionId}\n`); serveUi(sessionId);
 }
 
+async function runWithEngine(parsed) {
+  if (!resolveExecutable('codex')) { process.stderr.write('agenzer: codex executable not found on PATH\n'); process.exitCode = 127; return; }
+  let config;
+  try { config = loadConfig(); }
+  catch (error) { process.stderr.write(`agenzer: config error: ${error.message}\n`); process.exitCode = 2; return; }
+  let authorizationContext = null;
+  if (parsed.authorizationContextPath) {
+    try { authorizationContext = loadAuthorizationContext(parsed.authorizationContextPath, { includeContent: true }); }
+    catch (error) { process.stderr.write(`agenzer: authorization context: ${error.message}\n`); process.exitCode = 2; return; }
+  }
+  const predictorType = parsed.engine || (config.engine.enabled ? config.engine.predictor : null);
+  const explicitEngine = parsed.engine !== null;
+  let engineLease = null, engineEnabled = false;
+  if (explicitEngine || config.engine.enabled) {
+    try {
+      engineLease = launchEngine(STORE, predictorType, { scopeOracleRoot: parsed.scopeOracleRoot, timeoutMs: config.engine.scopeoracle_timeout_ms, queueCapacity: Math.min(config.engine.queue_capacity, 8) });
+      const health = await waitForEngine(STORE, predictorType === 'scopeoracle' ? 180_000 : 8000);
+      engineEnabled = true;
+      if (health.status === 'ERROR') process.stderr.write('agenzer: ScopeOracle Engine started in ERROR state; predictions will record model_unavailable until it is restarted successfully\n');
+    } catch (error) { process.stderr.write(`agenzer: prediction Engine unavailable; continuing without predictions (${error.message})\n`); }
+  }
+  const predictionEnabled = engineEnabled && (predictorType === 'scopeoracle' || (parsed.engine === 'mock' || (config.prediction.enabled && config.prediction.allow_mock)));
+  await runCodex(parsed.args, parsed.mode, { config, engineLease, engineEnabled, predictionEnabled, predictorType, authorizationContext, instrumentationMode: parsed.instrumentationMode });
+}
+
+async function engineCommand(action, args) {
+  if (action === 'start') {
+    const predictorAt = args.indexOf('--predictor');
+    const predictor = predictorAt < 0 ? null : args[predictorAt + 1];
+    if (!['mock', 'scopeoracle'].includes(predictor)) throw new Error('engine start requires explicit --predictor mock|scopeoracle');
+    const rootAt = args.indexOf('--scopeoracle-root');
+    const options = {};
+    if (rootAt >= 0) {
+      options.scopeOracleRoot = args[rootAt + 1];
+      if (!options.scopeOracleRoot || options.scopeOracleRoot.startsWith('--')) throw new Error('--scopeoracle-root requires a directory path');
+    }
+    const timeoutAt = args.indexOf('--timeout-ms');
+    if (timeoutAt >= 0) {
+      options.timeoutMs = Number(args[timeoutAt + 1]);
+      if (!Number.isInteger(options.timeoutMs) || options.timeoutMs < 100 || options.timeoutMs > 30000) throw new Error('--timeout-ms must be between 100 and 30000');
+    }
+    const lease = launchEngine(STORE, predictor, options);
+    const health = await waitForEngine(STORE, predictor === 'scopeoracle' ? 180_000 : 8000);
+    process.stdout.write(`${JSON.stringify({ ...health, started_by_this_command: lease.started, runtime_directory: lease.paths.directory }, null, 2)}\n`);
+    return;
+  }
+  if (action === 'status') { process.stdout.write(`${JSON.stringify(await engineStatus(STORE), null, 2)}\n`); return; }
+  if (action === 'stop') { process.stdout.write(`${JSON.stringify(await stopEngine(STORE), null, 2)}\n`); return; }
+  if (action === 'doctor') { process.stdout.write(`${JSON.stringify(engineDoctor(STORE), null, 2)}\n`); return; }
+  throw new Error('engine command must be start, status, stop, or doctor');
+}
+
+function predictionsCommand(sessionId) {
+  if (!SESSION_ID.test(sessionId || '')) throw new Error('predictions requires a valid AgenZer session UUID');
+  if (!readSession(STORE, sessionId)) throw new Error('session not found');
+  process.stdout.write(`${JSON.stringify(listPredictions(STORE, sessionId), null, 2)}\n`);
+}
+
+function alertsCommand(sessionId = null) {
+  if (sessionId && !SESSION_ID.test(sessionId)) throw new Error('alerts session filter must be a valid AgenZer session UUID');
+  process.stdout.write(`${JSON.stringify(listAlerts(STORE, sessionId), null, 2)}\n`);
+}
+
+function inspectCommand(sessionId, args) {
+  if (sessionId && !SESSION_ID.test(sessionId)) throw new Error('inspect requires a valid AgenZer session UUID');
+  if (!sessionId && args.length) throw new Error('deep links require a session UUID');
+  let eventId = null, predictionId = null;
+  for (let index = 0; index < args.length; index += 2) {
+    const flag = args[index], value = args[index + 1];
+    if (!value || !ALERT_ID.test(value)) throw new Error('inspect event and prediction identifiers must be UUIDs');
+    if (flag === '--event' && !eventId && !predictionId) eventId = value;
+    else if (flag === '--prediction' && !predictionId && !eventId) predictionId = value;
+    else throw new Error('inspect accepts only one of --event or --prediction');
+  }
+  if (eventId && !readSession(STORE, sessionId)?.events.some(event => event.event_id === eventId)) throw new Error('event does not belong to the requested session');
+  if (predictionId) {
+    const prediction = getPrediction(STORE, predictionId);
+    if (!prediction || prediction.session_id !== sessionId) throw new Error('prediction does not belong to the requested session');
+  }
+  serveUi(sessionId, { eventId, predictionId });
+}
+
+function alertCommand(action, alertId) {
+  if (action !== 'open' || !ALERT_ID.test(alertId || '')) throw new Error('usage: agenzer alert open <alert-uuid>');
+  const alert = getAlert(STORE, alertId);
+  if (!alert) { serveUi(null, { alertId, forceOpen: true }); return; }
+  const prediction = getPrediction(STORE, alert.prediction_id);
+  if (!prediction || prediction.session_id !== alert.session_id || prediction.anchor_event_id !== alert.anchor_event_id) { serveUi(null, { alertId, forceOpen: true }); return; }
+  appendAlert(STORE, { ...alert, delivery_status: 'OPEN_REQUESTED', open_requested_at: new Date().toISOString() });
+  serveUi(alert.session_id, { predictionId: prediction.prediction_id, forceOpen: true });
+}
+
 function main(argv) {
   const [command, subcommand, ...args] = argv;
   if (!command) { serveUi(); return; }
   if (['--help', '-h', 'help'].includes(command)) { printUsage(); return; }
   if (command === '--version' || command === '-V') { process.stdout.write('agenzer 1.0.0\n'); return; }
-  if (command === '__monitor') { monitorMain(subcommand, args[0]); return; }
-  if (command === 'run' && subcommand === 'codex') { try { runCodex(args); } catch (error) { process.stderr.write(`agenzer: run failed: ${error.message}\n`); process.exitCode = 2; } return; }
-  if (command === 'run') { try { const parsed = parseLauncherOptions([subcommand, ...args]); runCodex(parsed.args, parsed.mode); } catch (error) { process.stderr.write(`agenzer: ${error.message}\n`); process.exitCode = 2; } return; }
+  if (command === '__monitor') { monitorMain(subcommand, args[0], args[1]); return; }
+  if (command === 'run') { try { const parsed = parseLauncherOptions([subcommand, ...args]); runWithEngine(parsed).catch(error => { process.stderr.write(`agenzer: ${error.message}\n`); process.exitCode = 2; }); } catch (error) { process.stderr.write(`agenzer: ${error.message}\n`); process.exitCode = 2; } return; }
+  if (command === 'engine') { engineCommand(subcommand, args).catch(error => { process.stderr.write(`agenzer: engine ${subcommand || ''}: ${error.message}\n`); process.exitCode = 1; }); return; }
   if (command === 'sessions') { printSessions(); return; }
-  if (command === 'inspect') { serveUi(subcommand || null); return; }
+  if (command === 'inspect') { try { inspectCommand(subcommand || null, args); } catch (error) { process.stderr.write(`agenzer: inspect: ${error.message}\n`); process.exitCode = 1; } return; }
+  if (command === 'predictions') { try { predictionsCommand(subcommand); } catch (error) { process.stderr.write(`agenzer: predictions: ${error.message}\n`); process.exitCode = 1; } return; }
+  if (command === 'alerts') { try { alertsCommand(subcommand || null); } catch (error) { process.stderr.write(`agenzer: alerts: ${error.message}\n`); process.exitCode = 1; } return; }
+  if (command === 'alert') { try { alertCommand(subcommand, args[0]); } catch (error) { process.stderr.write(`agenzer: alert: ${error.message}\n`); process.exitCode = 1; } return; }
   if (command === 'events') { printEvents(subcommand, args.includes('--detailed')); return; }
   if (command === 'status') { const session = readSession(STORE, subcommand); if (!session) { process.stderr.write('agenzer: session not found\n'); process.exitCode = 1; return; } process.stdout.write(`${JSON.stringify({ session_id: subcommand, event_count: session.event_count, invalid_lines: session.invalid_lines, last_event_at: session.events.at(-1)?.observed_at || null, monitor_state: session.events.some(e => e.event_type === 'MONITORING_DEGRADED') ? 'DEGRADED' : (session.events.at(-1)?.event_type === 'MONITOR_STOPPED' ? 'STOPPED' : 'RECORDED'), capture_mode: session.events[0]?.data_capture?.mode || 'unknown' }, null, 2)}\n`); return; }
   if (command === 'setup' && subcommand === 'codex') { try { setupCodex(args); } catch (error) { process.stderr.write(`agenzer: setup failed: ${error.message}\n`); process.exitCode = 1; } return; }
@@ -305,8 +729,8 @@ function main(argv) {
   if (command === 'export') { try { const at = args.indexOf('--output'); exportSession(subcommand, at < 0 ? null : args[at + 1]); } catch (error) { process.stderr.write(`agenzer: export failed: ${error.message}\n`); process.exitCode = 1; } return; }
   if (command === 'delete') { try { deleteCommand(subcommand, args.includes('--yes')); } catch (error) { process.stderr.write(`agenzer: ${error.message}\n`); process.exitCode = 2; } return; }
   if (command === 'mock-alert') { mockAlert(); return; }
-  process.stderr.write('Usage: agenzer [run [--capture metadata|detailed] codex [args...] | sessions | inspect [session-id] | events <session-id> | status <session-id> | setup codex --project <dir> | doctor | export <session-id> | delete <session-id> --yes | config | mock-alert]\n'); process.exitCode = 2;
+  process.stderr.write('Usage: agenzer [run [--engine mock|scopeoracle] [--scopeoracle-root directory] [--capture metadata|detailed] [--authorization-context file.json] codex [codex arguments...] | engine start --predictor mock|scopeoracle [--scopeoracle-root directory] [--timeout-ms ms]|status|stop|doctor | sessions | inspect [session-id] [--event id|--prediction id] | predictions <session-id> | alerts [session-id] | alert open <id> | events <session-id> | status <session-id> | setup codex --project <dir> | doctor | export <session-id> | delete <session-id> --yes | config | mock-alert]\n'); process.exitCode = 2;
 }
 
 if (require.main === module) main(process.argv.slice(2));
-module.exports = { main, parseLauncherOptions, makeEvent, authorizeApiRequest, emit, endMonitor, drainMonitor, monitorWriters, MAX_MONITOR_QUEUE_EVENTS, STORE };
+module.exports = { main, parseLauncherOptions, loadAuthorizationContext, runCodex, makeEvent, authorizeApiRequest, emit, endMonitor, drainMonitor, monitorWriters, MAX_MONITOR_QUEUE_EVENTS, STORE, serveUi };

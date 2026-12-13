@@ -586,6 +586,8 @@ SAFEは包括的な安全性を保証するものではない。
 
 確率としての妥当性が検証されていない値は、逸脱確率ではなくリスクスコアとして表示する。
 
+Phase 3 adds an opt-in local Engine and a deterministic test-only Predictor. Mock outputs are tagged `simulation=true` and `score_semantics=synthetic_test_signal`; they are not risk estimates, authorization decisions, or SAFE guarantees. See [Phase 3 Engine API](phase-3/Prediction-API-Specification.md) and [Phase 3 security assessment](phase-3/Security-Assessment.md).
+
 ---
 
 ## 9. CLI Interface Requirements

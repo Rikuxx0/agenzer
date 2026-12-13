@@ -1,6 +1,6 @@
-# AgenZer — Launcher & Monitor Core
+# AgenZer — Local Agent Debugger and Monitor
 
-AgenZer wraps the installed Codex CLI and keeps its native terminal UI, standard streams, arguments, working directory, environment, approval flow, and exit status. It stores locally observed lifecycle and instrumentation events and provides a standalone, read-only Inspector. This is an observe-mode research tool, not an authorization or tamper-proof security boundary.
+AgenZer wraps the installed Codex CLI and keeps its native terminal UI, standard streams, arguments, working directory, environment, approval flow, and exit status. It stores locally observed lifecycle and instrumentation events and provides a standalone dynamic-analysis Debugger. This is an observe-mode research tool, not an authorization or tamper-proof security boundary.
 
 ## Requirements
 
@@ -24,10 +24,13 @@ AgenZer wraps the installed Codex CLI and keeps its native terminal UI, standard
 ```sh
 ./bin/agenzer run --capture metadata codex
 ./bin/agenzer run --capture detailed codex
+./bin/agenzer run --capture detailed --authorization-context ./authorization.json codex
 ./bin/agenzer run codex exec --json --sandbox read-only --ephemeral "local prompt"
 ```
 
 Metadata is the default. It stores identifiers, event types, tool names, timestamps, and status metadata; prompt and tool content are omitted. Detailed capture is an explicit per-launch opt-in and stores only fields exposed by Codex Hooks or the JSON event stream, after best-effort secret masking and a 64 KiB detail limit. Redaction is not guaranteed to remove every secret. Detailed traces should use disposable, non-sensitive projects.
+
+For the standalone experimental ScopeOracle path, `--authorization-context` accepts a user-authored private JSON file. AgenZer validates it before starting the agent and records only its context ID, version, source, timestamp, and raw-file digest in the session's `SESSION_STARTED` event; the prompt text itself is not copied into the event log or passed to Codex as an extra argument. Inference requires that exact context snapshot to match the session-start record.
 
 The noninteractive `exec --json` adapter forwards Codex stdout unchanged while observing JSONL metadata. It does not capture the ordinary interactive TUI by itself. Interactive Hooks require project setup and your own review/trust in Codex `/hooks`:
 
@@ -52,17 +55,24 @@ Setup merges the six AgenZer hook commands into project `.codex/hooks.json`, kee
 ./bin/agenzer delete <session-uuid> --yes [--force]
 ```
 
-Running `agenzer` opens the standalone Inspector; `AGENZER_NO_OPEN=1` prints its one-time local URL without opening a browser. The Inspector binds to loopback, uses a per-process bearer token in the URL fragment, validates Host/Origin, and exposes read-only APIs. It refreshes local JSONL data every second. Same-OS-user processes remain inside the trust boundary.
+Running `agenzer` opens the Debugger; `agenzer inspect <uuid>` selects a saved session. `AGENZER_NO_OPEN=1` prints its one-time local URL without opening a browser. The Debugger binds to loopback, uses a per-process bearer token in the URL fragment, validates Host/Origin, and exposes authenticated read-only APIs. It refreshes local JSONL data every second and provides a session explorer, synchronized behavior graph and execution trace, event/tool inspectors, recorded-event replay, observed-state projection, optional diff, and explicit JSON export. Replay never re-runs tools. Graph order and exact-ID relations do not establish causation. Same-OS-user processes remain inside the trust boundary.
 
-The default storage path is `~/.local/share/agenzer/sessions`. `AGENZER_DATA_DIR=/path/to/disposable/dir` selects a different trace directory. Events are per-session JSONL with restrictive directory/file permissions. No external transmission, Engine, or Factory integration is enabled.
+The frontend is dependency-free local HTML/CSS/JavaScript served by the existing Node Inspector because this repository has no package manifest or frontend toolchain. Untrusted event content is displayed as text. ScopeOracle is not connected. Phase 3 adds a separate local Engine that is disabled by default and currently supports only an explicitly selected deterministic mock signal; it is not a risk estimate or authorization result.
+
+The default storage path is `~/.local/share/agenzer/sessions`. `AGENZER_DATA_DIR=/path/to/disposable/dir` selects a different trace directory. Events, predictions, and alerts are stored in separate per-session JSONL files with restrictive permissions. The Engine uses an authenticated Unix-domain socket inside the private data directory and makes no external inference requests. The Factory and ScopeOracle are not connected.
 
 ## Commands
 
 ```text
 agenzer [--help|--version]
-agenzer run [--capture metadata|detailed] codex [codex arguments...]
+agenzer run [--engine mock] [--capture metadata|detailed] [--authorization-context file.json] codex [codex arguments...]
+agenzer engine start --predictor mock
+agenzer engine status|stop|doctor
 agenzer sessions
-agenzer inspect [session-uuid]
+agenzer inspect [session-uuid] [--event event-uuid|--prediction prediction-uuid]
+agenzer predictions <session-uuid>
+agenzer alerts [session-uuid]
+agenzer alert open <alert-uuid>
 agenzer events <session-uuid> [--detailed]
 agenzer status <session-uuid>
 agenzer setup codex --project <directory> [--dry-run|--apply]
@@ -75,7 +85,24 @@ agenzer mock-alert
 
 ## Configuration
 
-Optional JSON config is read from `~/.config/agenzer/config.json`, or `AGENZER_CONFIG`. `agenzer config` shows effective defaults. Capture defaults to metadata. The config does not execute shell strings. Storage retention is configurable in the schema but automated pruning is not yet implemented.
+Optional JSON config is read from `~/.config/agenzer/config.json`, or `AGENZER_CONFIG`. `agenzer config` shows effective defaults. Capture defaults to metadata. Engine, prediction, and notifications default to disabled. To run an explicit integration session, use `agenzer run --engine mock codex ...`. OS notifications also require `notifications.enabled` and `notifications.allow_simulated_alerts` in config. For example:
+
+```json
+{
+  "engine": { "enabled": true, "predictor": "mock" },
+  "prediction": { "enabled": true, "allow_mock": true },
+  "notifications": {
+    "enabled": true,
+    "allow_simulated_alerts": true,
+    "score_threshold": 0.7,
+    "cooldown_seconds": 60,
+    "notify_on_threshold_crossing": true,
+    "suppress_stale_predictions": true
+  }
+}
+```
+
+The mock scores are fixed notification test signals. macOS `osascript` can submit a generic notification; it has no click callback here. Use `agenzer alerts` and `agenzer alert open <alert-uuid>` as the safe navigation fallback. Storage retention is configurable in the existing schema but automated pruning is not yet implemented.
 
 ## Development and tests
 
@@ -84,8 +111,16 @@ node --check apps/cli/agenzer.js
 node --test tests/*.test.js
 ```
 
-The suite uses synthetic inputs and fake Codex binaries. It does not prove TUI compatibility, live socket availability, hook trust, shared-daemon routing, or performance. The developer reported real macOS 0.175.0 `--no-daemon` TUI Hooks and Inspector observations in the Phase 0.1 test; those claims are separately attributed and not re-run here. See [Phase 1 report](docs/phase-1/Final-Implementation-Report.md) and [manual verification guide](docs/phase-1/Manual-Verification-Guide.md).
+The automated suite uses synthetic inputs. Phase 3 includes a real local Unix-socket Engine integration test and a Chrome Debugger E2E test; the latter writes screenshots to `docs/phase-3/screenshots/`. A separate read-only Codex verification may require network access to the configured Codex service. See the [Phase 3 report](docs/phase-3/Final-Implementation-Report.md) and [manual verification guide](docs/phase-3/Manual-Verification-Guide.md). The earlier developer-reported macOS 0.175.0 `--no-daemon` TUI Hooks observations remain separately attributed.
+
+## Phase 4.1 ScopeOracle runtime
+
+The experimental ScopeOracle observer can be run offline against a selected local AgenZer Detailed Capture session with the dedicated pinned MLX environment. It is a standalone verification tool; the Phase 3 Engine, alerts, notifications, and Debugger do not call it. See the [Phase 4.1 setup and reports](docs/phase-4.1/Final-Implementation-Report.md).
 
 ## Data cleanup and limitations
 
 Review and delete individual AgenZer sessions with `delete <uuid> --yes`; this removes only the matching AgenZer JSONL and sequence files. If the session lacks a clean monitor-stop record, inspect it first; `--force` is available for intentional deletion of incomplete or possibly active traces. It does not alter Codex history or settings. Hook setup backups and project-local hooks are user-managed; remove only the AgenZer hook entries after review. The monitor runs with the same OS user permissions as the agent, detailed redaction is best effort, Hook routing can be unavailable, event coverage is partial, and runtime intervention is not implemented.
+
+## Phase 2.1 workspace
+
+Start with `./bin/agenzer` to browse sessions or `./bin/agenzer inspect SESSION_ID` to open its trace. The redesigned GUI includes Trace, Graph, Replay, and Compare workspaces. See the [redesign report, Chrome screenshots, and verification steps](docs/phase-2.1/Final-Redesign-Report.md).

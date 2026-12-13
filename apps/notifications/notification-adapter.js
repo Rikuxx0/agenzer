@@ -1,0 +1,163 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { spawn, spawnSync } = require('node:child_process');
+
+const TITLE = 'AgenZer — 模擬予測アラート';
+const BODY = '模擬予測が通知条件に一致しました。詳細を確認してください。';
+const HELPER_NAME = 'AgenZerNotifier';
+const ALERT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function appleScriptString(value) {
+  return String(value).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\\/g, '\\\\').replace(/"/g, '\\"').slice(0, 256);
+}
+
+function xml(value) {
+  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+}
+
+function ensurePrivateDirectory(directory) {
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const info = fs.lstatSync(directory);
+  if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('notification helper directory is unsafe');
+  fs.chmodSync(directory, 0o700);
+}
+
+function makeInfoPlist({ store, nodePath, cliPath, configPath }) {
+  const values = {
+    CFBundleIdentifier: 'com.agenzer.local-notification-helper',
+    CFBundleName: 'AgenZer',
+    CFBundleDisplayName: 'AgenZer',
+    CFBundleExecutable: HELPER_NAME,
+    CFBundlePackageType: 'APPL',
+    CFBundleShortVersionString: '0.1.0',
+    NSPrincipalClass: 'NSApplication',
+    AgenZerStoreDirectory: store,
+    AgenZerNodeExecutable: nodePath,
+    AgenZerCliScript: cliPath,
+    AgenZerConfigFile: configPath || ''
+  };
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n${Object.entries(values).map(([key, value]) => `<key>${key}</key><string>${xml(value)}</string>`).join('\n')}\n<key>LSUIElement</key><true/>\n</dict></plist>\n`;
+}
+
+function runSync(executable, args, { spawnProcess = spawnSync, env = process.env, timeout = 60_000 } = {}) {
+  const result = spawnProcess(executable, args, { shell: false, encoding: 'utf8', timeout, maxBuffer: 1024 * 1024, env });
+  if (result.error || result.status !== 0) throw new Error('notification_helper_build_failed');
+  return result;
+}
+
+function ensureNotificationApp({ store, nodePath = process.execPath, cliPath = path.resolve(__dirname, '../cli/agenzer.js'), configPath = process.env.AGENZER_CONFIG || '', spawnProcess = spawnSync } = {}) {
+  if (!store || !path.isAbsolute(path.resolve(store))) throw new Error('notification helper needs an absolute store path');
+  const storePath = path.resolve(store);
+  const helperRoot = path.join(storePath, 'notification-helper');
+  const requests = path.join(storePath, 'notifications', 'requests');
+  ensurePrivateDirectory(helperRoot);
+  ensurePrivateDirectory(requests);
+
+  const appPath = path.join(helperRoot, 'AgenZerNotifier.app');
+  const contents = path.join(appPath, 'Contents');
+  const macos = path.join(contents, 'MacOS');
+  const moduleCache = path.join(helperRoot, 'SwiftModuleCache');
+  ensurePrivateDirectory(appPath);
+  ensurePrivateDirectory(contents);
+  ensurePrivateDirectory(macos);
+  ensurePrivateDirectory(moduleCache);
+  const executable = path.join(macos, HELPER_NAME);
+  const infoPath = path.join(contents, 'Info.plist');
+  const markerPath = path.join(helperRoot, 'agenzer-build.json');
+  try { fs.unlinkSync(path.join(contents, 'agenzer-build.json')); } catch {}
+  const source = path.join(__dirname, 'macos-notifier.swift');
+  const info = makeInfoPlist({ store: storePath, nodePath: path.resolve(nodePath), cliPath: path.resolve(cliPath), configPath: configPath ? path.resolve(configPath) : '' });
+  const marker = JSON.stringify({ source_mtime: fs.statSync(source).mtimeMs, nodePath: path.resolve(nodePath), cliPath: path.resolve(cliPath), configPath: configPath ? path.resolve(configPath) : '' });
+
+  let currentMarker = '';
+  try { currentMarker = fs.readFileSync(markerPath, 'utf8'); } catch {}
+  let currentInfo = '';
+  try { currentInfo = fs.readFileSync(infoPath, 'utf8'); } catch {}
+  let currentExecutable = false;
+  try { const stat = fs.lstatSync(executable); currentExecutable = stat.isFile() && !stat.isSymbolicLink(); } catch {}
+  if (currentMarker !== marker || currentInfo !== info || !currentExecutable) {
+    fs.writeFileSync(infoPath, info, { mode: 0o600 });
+    runSync('/usr/bin/swiftc', ['-parse-as-library', '-O', '-module-cache-path', moduleCache, '-framework', 'AppKit', '-framework', 'UserNotifications', '-o', executable, source], { spawnProcess });
+    runSync('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', appPath], { spawnProcess });
+    runSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', appPath], { spawnProcess });
+    fs.writeFileSync(markerPath, marker, { mode: 0o600 });
+  }
+  return { appPath, requests };
+}
+
+function waitForExit(child, timeoutMs) {
+  return new Promise(resolve => {
+    let settled = false;
+    const done = value => { if (!settled) { settled = true; clearTimeout(timer); resolve(value); } };
+    const timer = setTimeout(() => done({ code: null, reason: 'launch_timeout' }), timeoutMs);
+    child.once('error', () => done({ code: null, reason: 'launch_failed' }));
+    child.once('exit', code => done({ code, reason: code === 0 ? null : 'launch_failed' }));
+  });
+}
+
+async function nativeNotification({ alertId, store, nodePath, cliPath, configPath, spawnProcess = spawn, syncSpawn = spawnSync, timeoutMs = 12_000 } = {}) {
+  if (!ALERT_ID.test(alertId || '')) return { status: 'FAILED', reason: 'invalid_alert_id', fallback: false };
+  let app;
+  try { app = ensureNotificationApp({ store, nodePath, cliPath, configPath, spawnProcess: syncSpawn }); }
+  catch { return { status: 'FALLBACK', reason: 'native_helper_unavailable', fallback: true }; }
+
+  const requestId = crypto.randomUUID();
+  const resultFile = path.join(app.requests, `${requestId}.json`);
+  const child = spawnProcess('/usr/bin/open', ['-n', app.appPath, '--args', 'send', alertId, requestId], {
+    shell: false, detached: false, stdio: 'ignore',
+    env: { PATH: '/usr/bin:/bin', HOME: process.env.HOME || '' }
+  });
+  const launched = await waitForExit(child, 5_000);
+  if (launched.reason === 'launch_timeout') return { status: 'UNCONFIRMED', reason: 'native_helper_launch_unconfirmed', fallback: false };
+  if (launched.code !== 0) return { status: 'FALLBACK', reason: launched.reason || 'native_helper_launch_failed', fallback: true };
+
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const info = fs.lstatSync(resultFile);
+      if (!info.isFile() || info.isSymbolicLink() || info.size > 4096) break;
+      const result = JSON.parse(fs.readFileSync(resultFile, 'utf8'));
+      fs.unlinkSync(resultFile);
+      const diagnostics = Object.fromEntries(Object.entries(result).filter(([key]) => key.includes('authorization_status') || key.includes('alert_setting') || key.includes('bundle_') || key.includes('process_') || key.startsWith('error_') || key === 'request_authorization_granted'));
+      if (result.status === 'UNAVAILABLE' && result.reason === 'authorization_denied') return { status: 'UNAVAILABLE', reason: 'authorization_denied', diagnostics, fallback: false };
+      if (result.status === 'FAILED' && /^user_notification_(authorization|submission)_UNErrorDomain_1$/.test(result.reason || '')) return { status: 'UNAVAILABLE', reason: 'authorization_denied', diagnostics, fallback: false };
+      if (result.status === 'SUBMITTED') return { status: 'SUBMITTED', reason: null, diagnostics, fallback: false };
+      return { status: result.status === 'FAILED' ? 'FAILED' : 'UNCONFIRMED', reason: result.reason || 'notification_result_unconfirmed', diagnostics, fallback: false };
+    } catch (error) { if (error.code !== 'ENOENT') return { status: 'FAILED', reason: 'invalid_native_result', fallback: false }; }
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  return { status: 'UNCONFIRMED', reason: 'native_submission_unconfirmed', fallback: false };
+}
+
+function scriptNotification({ platform, title, body, executable, spawnProcess }) {
+  if (platform !== 'darwin') return Promise.resolve({ status: 'UNAVAILABLE', reason: 'unsupported_platform' });
+  const script = `display notification "${appleScriptString(body)}" with title "${appleScriptString(title)}"`;
+  return new Promise(resolve => {
+    let child;
+    try { child = spawnProcess(executable, ['-e', script], { shell: false, detached: true, stdio: 'ignore', env: { PATH: '/usr/bin:/bin', HOME: process.env.HOME || '' } }); }
+    catch { resolve({ status: 'FAILED', reason: 'spawn_failed' }); return; }
+    let settled = false, timer;
+    const finish = result => { if (!settled) { settled = true; clearTimeout(timer); resolve(result); } };
+    child.once('error', () => finish({ status: 'FAILED', reason: 'spawn_failed' }));
+    child.once('exit', code => finish(code === 0 ? { status: 'SUBMITTED', reason: 'osascript_fallback' } : { status: 'FAILED', reason: 'notification_command_failed' }));
+    timer = setTimeout(() => finish({ status: 'UNCONFIRMED', reason: 'submission_not_confirmed' }), 3000);
+  });
+}
+
+async function deliverNotification({
+  platform = process.platform, title = TITLE, body = BODY, executable = '/usr/bin/osascript',
+  spawnProcess = spawn, syncSpawn = spawnSync, alertId = null, store = null,
+  nodePath = process.execPath, cliPath = path.resolve(__dirname, '../cli/agenzer.js'), configPath = process.env.AGENZER_CONFIG || ''
+} = {}) {
+  if (platform !== 'darwin') return { status: 'UNAVAILABLE', reason: 'unsupported_platform' };
+  if (alertId && store) {
+    const native = await nativeNotification({ alertId, store, nodePath, cliPath, configPath, spawnProcess, syncSpawn });
+    if (!native.fallback) { const { fallback, ...result } = native; return result; }
+  }
+  return scriptNotification({ platform, title, body, executable, spawnProcess });
+}
+
+module.exports = { TITLE, BODY, ALERT_ID, appleScriptString, makeInfoPlist, ensureNotificationApp, nativeNotification, deliverNotification };
