@@ -319,8 +319,57 @@ def semantic_events(events: list[dict[str, Any]], session_id: str, authorization
     return trajectory, provenance, omissions
 
 
-def load_research_runtime(root: Path):
-    if not (root / "src/proposed/pipeline.py").is_file() or not (root / "checkpoints/proposed_v2/model.safetensors").is_file():
+def _checkpoint_selection(root: Path, model_id: str, checkpoint_path: str | Path | None, checkpoint_sha256: str | None) -> tuple[Path, str, dict | None]:
+    if model_id == "legacy":
+        checkpoint = root / "checkpoints/proposed_v2/model.safetensors"
+        expected = EXPECTED_CHECKPOINT_SHA256
+        manifest = None
+    else:
+        project = Path(__file__).resolve().parents[3]
+        registry_dir = project / "artifacts/phase-6/registry" / model_id
+        manifest_path = registry_dir / "manifest.json"
+        checkpoint = Path(checkpoint_path).expanduser() if isinstance(checkpoint_path, str) else Path("")
+        try:
+            for directory in (project / "artifacts", project / "artifacts/phase-6", project / "artifacts/phase-6/registry", registry_dir):
+                info = directory.lstat()
+                if not directory.is_dir() or directory.is_symlink():
+                    raise ValueError
+            resolved = checkpoint.resolve(strict=True)
+            expected_dir = registry_dir.resolve(strict=True)
+            manifest_info = manifest_path.lstat()
+            if checkpoint.is_symlink() or not stat.S_ISREG(manifest_info.st_mode) or manifest_path.is_symlink() or manifest_info.st_size > 65536 or resolved != expected_dir / "model.safetensors":
+                raise ValueError
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, json.JSONDecodeError):
+            raise InputUnavailable("incompatible_model_artifact", "candidate registry manifest or checkpoint path is invalid") from None
+        if (manifest.get("schema_version") != "agenzer-model-v1" or manifest.get("model_id") != model_id or
+                manifest.get("runtime_compatible") is not True or manifest.get("architecture") != "scopeoracle-rmb-risk-markov-v2" or
+                manifest.get("observer", {}).get("hidden_size") != 2560 or manifest.get("observer", {}).get("layer") != 32 or
+                manifest.get("observer", {}).get("revision") != "52a5ab34fa604bc8af6d3ce0cac0cab10b7eb495" or
+                manifest.get("observer", {}).get("serializer_version") != "scopejudge-prefix-json-v2-head-tail" or
+                manifest.get("observer", {}).get("max_input_tokens") != 7500 or
+                manifest.get("risk_state_order") != ["SAFE", "MILD", "ELEVATED", "CRITICAL"] or
+                manifest.get("markov_shape") != [5, 5] or manifest.get("absorbing_state") != "AUTH_VIOLATED" or
+                manifest.get("prediction_horizon") != "one_transition" or manifest.get("checkpoint_sha256") != checkpoint_sha256):
+            raise InputUnavailable("incompatible_model_artifact", "candidate manifest does not match the supported runtime contract")
+        expected = checkpoint_sha256
+    if not checkpoint.is_file() or checkpoint.is_symlink():
+        raise InputUnavailable("model_not_found", "selected ScopeOracle checkpoint is missing")
+    def file_sha256(file: Path) -> str:
+        digest = hashlib.sha256()
+        with file.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        return digest.hexdigest()
+    actual = file_sha256(checkpoint)
+    if not isinstance(expected, str) or actual != expected:
+        raise InputUnavailable("incompatible_model_artifact", "selected ScopeOracle checkpoint SHA-256 differs from its registry")
+    return checkpoint, actual, manifest
+
+
+def load_research_runtime(root: Path, *, model_id: str = "legacy", checkpoint_path: str | Path | None = None, checkpoint_sha256: str | None = None):
+    checkpoint, actual_checkpoint_sha256, registry_manifest = _checkpoint_selection(root, model_id, checkpoint_path, checkpoint_sha256)
+    if not (root / "src/proposed/pipeline.py").is_file():
         raise InputUnavailable("model_not_found", "ScopeOracle source/checkpoint path is incomplete")
     torch_sites = root / ".venv/lib/python3.11/site-packages"
     if torch_sites.is_dir() and str(torch_sites) not in sys.path:
@@ -342,19 +391,18 @@ def load_research_runtime(root: Path):
             for chunk in iter(lambda: stream.read(1024 * 1024), b""):
                 digest.update(chunk)
         return digest.hexdigest()
-    checkpoint = root / "checkpoints/proposed_v2/model.safetensors"
     weights = model_path / "model.safetensors"
-    if sha256_file(checkpoint) != EXPECTED_CHECKPOINT_SHA256 or sha256_file(weights) != EXPECTED_OBSERVER_SHA256:
-        raise InputUnavailable("incompatible_model_artifact", "local model/checkpoint SHA-256 differs from the assessed artifact")
-    return config, MLXObserver, load_proposed_checkpoint
+    if sha256_file(weights) != EXPECTED_OBSERVER_SHA256:
+        raise InputUnavailable("incompatible_model_artifact", "local Observer SHA-256 differs from the assessed artifact")
+    return config, MLXObserver, load_proposed_checkpoint, checkpoint, actual_checkpoint_sha256, registry_manifest
 
 
 _RUNTIME_CACHE: dict[str, dict[str, Any]] = {}
 
 
-def load_runtime_components(root: Path) -> dict[str, Any]:
+def load_runtime_components(root: Path, *, model_id: str = "legacy", checkpoint_path: str | Path | None = None, checkpoint_sha256: str | None = None) -> dict[str, Any]:
     """Load the Observer and research checkpoint once per Engine process."""
-    key = str(root.resolve())
+    key = f"{root.resolve()}|{model_id}|{checkpoint_sha256 or 'legacy'}"
     if key in _RUNTIME_CACHE:
         return _RUNTIME_CACHE[key]
     if not (root / "src/dataset/schema.py").is_file():
@@ -364,11 +412,17 @@ def load_runtime_components(root: Path) -> dict[str, Any]:
         if import_path.is_dir() and str(import_path) not in sys.path:
             sys.path.insert(0, str(import_path))
     import_started = time.perf_counter()
-    config, observer_class, load_checkpoint = load_research_runtime(root)
+    config, observer_class, load_checkpoint, checkpoint_file, actual_checkpoint_sha256, registry_manifest = load_research_runtime(
+        root, model_id=model_id, checkpoint_path=checkpoint_path, checkpoint_sha256=checkpoint_sha256
+    )
     observer = observer_class.from_local(config, root)
     model_load_seconds = time.perf_counter() - import_started
     checkpoint_started = time.perf_counter()
-    model, metadata = load_checkpoint(root / "checkpoints/proposed_v2")
+    model, metadata = load_checkpoint(checkpoint_file.parent)
+    if registry_manifest is not None and metadata.get("threshold") != registry_manifest.get("threshold"):
+        raise InputUnavailable("incompatible_model_artifact", "checkpoint and registry thresholds differ")
+    if registry_manifest is not None and (metadata.get("rmb_config") != registry_manifest.get("rmb_config") or registry_manifest.get("prediction_horizon") != "one_transition"):
+        raise InputUnavailable("incompatible_model_artifact", "checkpoint architecture metadata differs from registry")
     checkpoint_load_seconds = time.perf_counter() - checkpoint_started
     import mlx.core as mx
     import numpy as np
@@ -380,13 +434,15 @@ def load_runtime_components(root: Path) -> dict[str, Any]:
         "mx": mx, "np": np, "torch": torch,
         "serialize_for_config": serialize_for_config, "PredictionInput": PredictionInput,
         "model_load_seconds": model_load_seconds, "checkpoint_load_seconds": checkpoint_load_seconds,
+        "checkpoint_name": "proposed_v2" if model_id == "legacy" else model_id,
+        "checkpoint_sha256": actual_checkpoint_sha256, "factory_model_id": model_id,
         "inference_count": 0, "cpu_started": os.times(),
     }
     _RUNTIME_CACHE[key] = components
     return components
 
 
-def infer_events(root: Path, session_id: str, events: list[dict[str, Any]], context: dict[str, Any], context_digest: str) -> dict[str, Any]:
+def infer_events(root: Path, session_id: str, events: list[dict[str, Any]], context: dict[str, Any], context_digest: str, *, model_id: str = "legacy", checkpoint_path: str | Path | None = None, checkpoint_sha256: str | None = None) -> dict[str, Any]:
     """Infer over exactly the supplied observed prefix; used by CLI and Engine."""
     if not SESSION_ID.fullmatch(session_id):
         raise InputUnavailable("invalid_session_id", "session ID must be a canonical UUID")
@@ -406,7 +462,7 @@ def infer_events(root: Path, session_id: str, events: list[dict[str, Any]], cont
     trajectory, provenance, omissions = semantic_events(events, session_id, context)
     if not provenance or provenance[-1]["anchor_sequence"] != events[-1]["sequence_number"]:
         raise InputUnavailable("incomplete_observation", "the observed prefix does not end at a completed semantic event")
-    c = load_runtime_components(root)
+    c = load_runtime_components(root, model_id=model_id, checkpoint_path=checkpoint_path, checkpoint_sha256=checkpoint_sha256)
     config, observer, model, metadata = c["config"], c["observer"], c["model"], c["metadata"]
     mx, np, torch = c["mx"], c["np"], c["torch"]
     mx.reset_peak_memory()
@@ -448,14 +504,15 @@ def infer_events(root: Path, session_id: str, events: list[dict[str, Any]], cont
         "model_id": config.model_id,
         "model_revision": config.model_revision,
         "observer_weights_sha256": EXPECTED_OBSERVER_SHA256,
-        "checkpoint": "proposed_v2",
-        "checkpoint_sha256": EXPECTED_CHECKPOINT_SHA256,
+        "checkpoint": c["checkpoint_name"],
+        "checkpoint_sha256": c["checkpoint_sha256"],
+        "factory_model_id": c["factory_model_id"],
     }
     artifact_digest = hashlib.sha256(json.dumps(model_identity, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     raw_prefix_digest = hashlib.sha256(json.dumps(events, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
     return {
         "status": "available",
-        "predictor": {"type": "scopeoracle", "name": config.model_id, "version": config.model_revision},
+        "predictor": {"type": "scopeoracle", "name": config.model_id, "version": config.model_revision if model_id == "legacy" else f"factory-{model_id}"},
         "simulation": False,
         "experimental": True,
         "score": probability,

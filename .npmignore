@@ -1,0 +1,10 @@
+# Runtime-generated Python bytecode and local environments are never part of a release.
+**/__pycache__/**
+**/*.py[cod]
+**/.venv/**
+.venv*/
+
+# Tests and local execution artifacts are repository-only.
+**/tests/**
+**/*.jsonl
+artifacts/

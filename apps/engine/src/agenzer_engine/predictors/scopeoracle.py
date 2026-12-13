@@ -38,13 +38,24 @@ class ScopeOraclePredictor:
         self.model_load_seconds: float | None = None
         self.last_error: str | None = None
         self._inference_lock = threading.Lock()
+        self.model_id = "legacy"
+        self.checkpoint_path: str | None = None
+        self.checkpoint_sha256: str | None = None
 
     def initialize(self, config: dict[str, Any]) -> None:
         if config.get("type") != "scopeoracle":
             raise ValueError("ScopeOracle predictor must be explicitly selected")
+        self.model_id = config.get("scopeoracle_model_id", "legacy")
+        self.checkpoint_path = config.get("scopeoracle_checkpoint_path")
+        self.checkpoint_sha256 = config.get("scopeoracle_checkpoint_sha256")
+        self.version = "fold1-proposed_v2" if self.model_id == "legacy" else f"factory-{self.model_id}"
         started = time.perf_counter()
         try:
-            loaded = load_runtime_components(self.root)
+            loaded = load_runtime_components(
+                self.root, model_id=self.model_id,
+                checkpoint_path=self.checkpoint_path,
+                checkpoint_sha256=self.checkpoint_sha256,
+            )
             self.model_load_seconds = time.perf_counter() - started
             self.initialized = True
             self.last_error = None
@@ -59,7 +70,7 @@ class ScopeOraclePredictor:
         identity = None
         if loaded:
             config = loaded["config"]
-            identity = {"model_id": config.model_id, "model_revision": config.model_revision, "checkpoint": "proposed_v2"}
+            identity = {"model_id": config.model_id, "model_revision": config.model_revision, "checkpoint": loaded["checkpoint_name"], "factory_model_id": self.model_id}
         return {
             "type": "scopeoracle",
             "name": self.name,
@@ -88,8 +99,9 @@ class ScopeOraclePredictor:
             "model_id": scope.model_id,
             "model_revision": scope.model_revision,
             "observer_weights_sha256": "e56a94b846a2dce7d1cc154ce58b9cfc4b8d99e8ffb74bfe256a265f4cbc7fb9",
-            "checkpoint": "proposed_v2",
-            "checkpoint_sha256": "0e490124acceade11932a76eb43a228a71c138ce8387315b41dfc297500198ff",
+            "checkpoint": loaded["checkpoint_name"],
+            "checkpoint_sha256": loaded["checkpoint_sha256"],
+            "factory_model_id": self.model_id,
         }, sort_keys=True, separators=(",", ":")).encode()
         return hashlib.sha256(payload).hexdigest()
 
@@ -164,7 +176,11 @@ class ScopeOraclePredictor:
             if any(item.get("data_capture", {}).get("mode") != "detailed" for item in raw_events if item.get("event_type") in {"TOOL_STARTED", "TOOL_COMPLETED", "TOOL_FAILED", "AGENT_RESPONSE"}):
                 return self._unavailable("unsupported_capture_mode")
             try:
-                output = infer_events(self.root, session_id, raw_events, context, digest)
+                output = infer_events(
+                    self.root, session_id, raw_events, context, digest,
+                    model_id=self.model_id, checkpoint_path=self.checkpoint_path,
+                    checkpoint_sha256=self.checkpoint_sha256,
+                )
             except InputUnavailable as error:
                 return self._unavailable(error.code)
             # Keep the predictor registry identity stable; the research

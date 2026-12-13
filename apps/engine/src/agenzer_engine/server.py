@@ -133,6 +133,17 @@ def _load_config(path: Path) -> dict[str, Any]:
             raise RuntimeError("ScopeOracle root must be an absolute path")
         if isinstance(timeout, bool) or not isinstance(timeout, int) or not 100 <= timeout <= 30_000:
             raise RuntimeError("ScopeOracle timeout must be between 100 and 30000 ms")
+        model_id = value.get("scopeoracle_model_id", "legacy")
+        if not isinstance(model_id, str) or not __import__("re").fullmatch(r"[a-z][a-z0-9._-]{0,63}", model_id):
+            raise RuntimeError("ScopeOracle model ID is invalid")
+        if model_id == "legacy":
+            if any(key in value for key in ("scopeoracle_checkpoint_path", "scopeoracle_checkpoint_sha256")):
+                raise RuntimeError("Legacy ScopeOracle selection cannot override its checkpoint")
+        else:
+            checkpoint = value.get("scopeoracle_checkpoint_path")
+            digest = value.get("scopeoracle_checkpoint_sha256")
+            if not isinstance(checkpoint, str) or not Path(checkpoint).is_absolute() or not isinstance(digest, str) or not __import__("re").fullmatch(r"[0-9a-f]{64}", digest):
+                raise RuntimeError("Candidate ScopeOracle checkpoint selection is invalid")
     return value
 
 
@@ -252,7 +263,11 @@ def run(runtime_file: str) -> int:
         )
     else:
         predictor = DeterministicMockPredictor()
-    service = EngineService(predictor)
+    service = EngineService(predictor, predictor_config={
+        "scopeoracle_model_id": config.get("scopeoracle_model_id", "legacy"),
+        "scopeoracle_checkpoint_path": config.get("scopeoracle_checkpoint_path"),
+        "scopeoracle_checkpoint_sha256": config.get("scopeoracle_checkpoint_sha256"),
+    })
     server = BoundedUnixHTTPServer(socket_path, make_handler(service, config, TokenBucket()))
     _write_json(state_path, {
         "schema_version": "0.1.0",

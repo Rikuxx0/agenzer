@@ -126,7 +126,9 @@ test('inspector API requires same-user loopback, exact Host/Origin and bearer to
   assert.equal(authorizeApiRequest({ ...base, host: 'attacker.invalid', authorization: 'Bearer private-token' }), 403);
   assert.equal(authorizeApiRequest({ ...base, origin: 'https://attacker.invalid', authorization: 'Bearer private-token' }), 403);
   assert.equal(authorizeApiRequest({ ...base, remoteAddress: '192.0.2.1', authorization: 'Bearer private-token' }), 403);
-  assert.equal(authorizeApiRequest({ ...base, method: 'POST', authorization: 'Bearer private-token' }), 401);
+  assert.equal(authorizeApiRequest({ ...base, method: 'POST', authorization: undefined }), 401);
+  // Settings writes now support POST only with the authenticated same-origin CSRF token.
+  assert.equal(authorizeApiRequest({ ...base, method: 'POST', authorization: 'Bearer private-token' }), 403);
 });
 
 test('monitor pipe queue is bounded and records an explicit dropped-event marker', () => {
@@ -148,7 +150,7 @@ test('monitor pipe queue is bounded and records an explicit dropped-event marker
 
 test('CLI exposes version and session operations without launching an agent', () => {
   const version = spawnSync(process.execPath, [cli, '--version'], { encoding: 'utf8' });
-  assert.equal(version.status, 0); assert.match(version.stdout, /agenzer 1\.0\.0/);
+  assert.equal(version.status, 0); assert.match(version.stdout, /agenzer 0\.1\.0-alpha/);
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'agenzer-empty-'));
   const sessions = spawnSync(process.execPath, [cli, 'sessions'], { encoding: 'utf8', env: { ...process.env, AGENZER_DATA_DIR: empty } });
   assert.equal(sessions.status, 0); assert.match(sessions.stdout, /No sessions recorded/);

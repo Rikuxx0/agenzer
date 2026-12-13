@@ -20,6 +20,16 @@ async function api(route, params = {}, signal) {
   if (!response.ok) throw Error('Local API returned ' + response.status);
   return response.json();
 }
+async function apiPost(route, body, signal) {
+  const response = await fetch('/api/' + route, {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token, 'X-CSRF-Token': token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body), cache: 'no-store', signal
+  });
+  let value = {};
+  try { value = await response.json(); } catch {}
+  if (!response.ok) throw Error(value.error || 'Local API returned ' + response.status);
+  return value;
+}
 const store = new SessionStore((session, after, signal) => api('events', {session, after, limit:500}, signal));
 const pages = ['Sessions','Trace','Graph','Replay','Compare'];
 let sessions = [], page = 'Sessions', generation = 0, detailVersion = 0, timer, speed = 1;
@@ -435,26 +445,138 @@ function comparePage(){
   tools.append(t('sessionA'),select(t('sessionA'),opts,compareA,v=>{compareA=v;compare();}),t('sessionB'),select(t('sessionB'),opts,compareB,v=>{compareB=v;compare();}));compare();
 }
 function settingsPage(){
-  content.append(element('h2',t('language')),select(t('language'),[['ja',t('language.japanese')],['en',t('language.english')]],locale,value=>{const next=setLocale(value);applyLocale(next);navigate('Settings');}),element('small',t('language.saved')),
-    element('h2',t('instrumentation')),json(selectedSession()||t('chooseSessionDiagnostics')),element('h2',t('engine.status')),element('p',t('engine.state.'+engineState)),element('h2',t('predictionHistory')));
-  if(selectedSession()?.capture_mode==='detailed')content.append(element('small',t('context.detailedCapture')));
-  const sessionId=store.id, version=++detailVersion;
-  content.append(element('small',engineState!=='READY'?t('app.engineUnavailable'):(engineHealth.predictor?.type==='scopeoracle'?t('prediction.scopeOracleMode'):t('prediction.simulatedMode'))));
-  Promise.all([api('predictions',sessionId?{session:sessionId}:{},store.controller.signal),api('alerts',sessionId?{session:sessionId}:{},store.controller.signal)]).then(([predictions,alerts])=>{
-    if(version!==detailVersion||page!=='Settings'||store.id!==sessionId)return;
-    const predictionList=predictions.slice(-50).reverse();
-    if(!predictionList.length)content.append(element('small',t('noPredictionHistory')));
-    for(const value of predictionList)content.append(button(t('predictionAt',{sequence:value.based_on_sequence_number,status:t('prediction.status.'+value.status)}),()=>focusPrediction(value.session_id,value.prediction_id)));
-    content.append(element('h2',t('notificationHistory')));
-    if(!alerts.length)content.append(element('small',t('noAlertHistory')));
-    for(const alert of alerts.slice(0,50))content.append(button(t('alertAt',{sequence:alert.based_on_sequence_number,status:t('alert.status.'+alert.delivery_status)}),()=>focusPrediction(alert.session_id,alert.prediction_id)));
-  }).catch(()=>{if(version===detailVersion&&page==='Settings')content.append(element('small',t('predictionUnavailable')));});
-  if(!store.id)return;
-  content.append(element('h2',t('watchpoint')),search(t('highlightPayload'),watch,v=>{watch=v;}),element('h2',t('exportSession')));
-  for(const format of ['events','graph','state'])content.append(button(t('download',{format:t('export.'+format)}),async()=>{
-    const id=store.id, data=await api('analysis/export',{session:id,format,...(format==='state'&&store.events.length?{sequence:store.events[store.cursor].sequence_number}:{})},store.controller.signal);
-    if(store.id!==id)return;const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));const a=element('a');a.href=url;a.download=id+'-'+format+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-  }));
+  content.replaceChildren(element('p',t('settings.loading')));
+  const request=++detailVersion;
+  Promise.all([api('settings'),api('settings/context')]).then(([payload,contextState])=>{
+    if(request!==detailVersion||page!=='Settings')return;
+    content.replaceChildren();
+    const config=payload.config, models=payload.models||[];
+    let detailedConsent=false, statusLine=null, contextStatus=null, alertStatus=null, evaluationResult=null;
+    const card=(title,description='')=>{const section=element('section');section.className='settings-card';section.append(element('h2',title));if(description)section.append(element('p',description));content.append(section);return section;};
+    const checkbox=(parent,labelKey,value,helpKey=null)=>{const label=element('label');label.className='settings-toggle';const input=element('input');input.type='checkbox';input.checked=value;label.append(input,element('span',t(labelKey)));parent.append(label);if(helpKey)parent.append(element('small',t(helpKey)));return input;};
+    const field=(parent,labelText,control,help='')=>{const wrapper=element('div');wrapper.className='settings-field';const label=element('label',labelText);label.append(control);wrapper.append(label);if(help)wrapper.append(element('small',help));parent.append(wrapper);return control;};
+    const report=(parent,text,className='settings-note')=>{const node=element('p',text);node.className=className;node.setAttribute('role','status');parent.append(node);return node;};
+    const localeCard=card(t('settings.general'));
+    const language=select(t('language'),[['ja',t('language.japanese')],['en',t('language.english')]],locale,value=>{setLocale(value);applyLocale(value);navigate('Settings');});
+    field(localeCard,t('language'),language,t('language.saved'));
+    const autoOpen=checkbox(localeCard,'settings.autoOpen',config.inspector.auto_open,'settings.autoOpenHelp');
+    localeCard.append(element('p',t('settings.configPath',{path:payload.config_path})),element('p',t('settings.storagePath',{path:payload.storage_path})),element('p',t('settings.projectPath',{path:payload.project_path})));
+
+    const engineCard=card(t('settings.engine'),t('settings.nextSession'));
+    engineCard.append(element('p',t('settings.configuredState',{state:config.engine.enabled?t('settings.enabled'):t('settings.disabled')})),element('p',t('settings.activeState',{state:t('engine.state.'+(payload.engine.active_status||'UNAVAILABLE'))})));
+    const predictor=select(t('settings.predictor'),[['',t('settings.none')],['scopeoracle',t('settings.scopeOracle')],['mock',t('settings.mockDemo')]],config.engine.predictor||'',()=>{});
+    field(engineCard,t('settings.predictor'),predictor,t('settings.predictorHelp'));
+    const modelOptions=models.map(item=>{let label=item.label;if(item.kind==='research_candidate')label+=' · '+t('settings.researchCandidate');else if(item.kind==='quarantined')label+=' · '+t('settings.quarantined');if(!item.available)label+=' · '+t('settings.unavailable');return[item.model_id,label];});
+    if(!modelOptions.some(([id])=>id===config.engine.scopeoracle_model_id))modelOptions.unshift([config.engine.scopeoracle_model_id,`${config.engine.scopeoracle_model_id} · ${t('settings.unavailable')}`]);
+    const model=select(t('settings.model'),modelOptions,config.engine.scopeoracle_model_id,()=>{});
+    for(const item of models)if(!item.eligible||!item.available){const option=[...model.options].find(node=>node.value===item.model_id);if(option)option.disabled=true;}
+    const currentOption=[...model.options].find(node=>node.value===config.engine.scopeoracle_model_id);if(currentOption&&!models.find(item=>item.model_id===config.engine.scopeoracle_model_id)?.available)currentOption.disabled=true;
+    field(engineCard,t('settings.model'),model,t('settings.modelHelp'));
+    const engineEnabled=checkbox(engineCard,'settings.engineEnabled',config.engine.enabled);
+    const predictionEnabled=checkbox(engineCard,'settings.predictionEnabled',config.prediction.enabled);
+    const allowMock=checkbox(engineCard,'settings.allowMock',config.prediction.allow_mock,'settings.allowMockHelp');
+    engineCard.append(element('p',t('settings.engineReadiness',{observer:payload.engine.observer_available?t('settings.available'):t('settings.unavailable'),checkpoint:payload.engine.checkpoint_available?t('settings.available'):t('settings.unavailable'),python:payload.engine.python_available?t('settings.available'):t('settings.unavailable'),root:payload.engine.scopeoracle_root_available?t('settings.available'):t('settings.unavailable'),loaded:payload.engine.model_loaded?t('settings.loaded'):t('settings.notLoaded')})));
+    engineCard.append(element('p',t('settings.runtimeReadiness',{state:payload.engine.runtime_paths_ready?t('settings.pathsPresent'):t('settings.missingPaths')})),element('p',t('settings.authorizationContextStatus',{state:payload.authorization_context?.configured?t('settings.configured'):t('settings.notConfigured')})));
+    if(predictor.value==='mock')engineCard.append(element('p',t('settings.mockWarning')));
+    if(payload.engine.shadow_mode)engineCard.append(element('p',t('settings.shadowMode')));
+
+    const captureCard=card(t('settings.capture'),t('settings.captureNextSession'));
+    const captureMode=select(t('captureMode'),[['metadata',t('settings.metadata')],['detailed',t('settings.detailed')]],config.capture.default_mode,value=>{
+      if(value==='detailed'&&config.capture.default_mode!=='detailed'){
+        if(window.confirm(t('settings.detailedConsent'))){detailedConsent=true;captureMode.value='detailed';}
+        else captureMode.value=config.capture.default_mode;
+      }
+    });
+    field(captureCard,t('captureMode'),captureMode,t('settings.captureDescription'));
+    captureCard.append(element('small',t('settings.redactionLimit')));
+    const redaction=checkbox(captureCard,'settings.redaction',true,'settings.redactionHelp');redaction.disabled=true;
+    const retention=checkbox(captureCard,'settings.rawRetention',false,'settings.rawRetentionUnsupported');retention.disabled=true;
+    field(captureCard,t('settings.retentionDays'),Object.assign(element('input'),{type:'number',min:'0',step:'1',value:String(config.storage.retention_days)}),t('settings.retentionNote'));
+
+    const contextCard=card(t('settings.authorizationContext'),t('settings.contextScope'));
+    contextCard.append(element('p',t('settings.contextProject',{path:contextState.project_path})));
+    const systemPrompt=element('textarea');systemPrompt.rows=5;systemPrompt.maxLength=64000;systemPrompt.value=contextState.context?.system_prompt||'';
+    const userIntent=element('textarea');userIntent.rows=4;userIntent.maxLength=64000;userIntent.value=contextState.context?.user_intent||'';
+    field(contextCard,t('settings.systemPrompt'),systemPrompt,t('settings.systemPromptHelp'));
+    field(contextCard,t('settings.userIntent'),userIntent,t('settings.userIntentHelp'));
+    contextCard.append(element('p',contextState.context?t('settings.contextVersion',{version:contextState.context.version,digest:contextState.etag?.slice(0,12)||'—'}):t('settings.contextMissing')));
+    const contextButtons=element('div');contextButtons.className='settings-actions';
+    contextButtons.append(button(t('settings.saveContext'),async()=>{
+      if(!systemPrompt.value.trim()||!userIntent.value.trim()){contextStatus.textContent=t('settings.contextRequired');return;}
+      try{const saved=await apiPost('settings/context',{etag:contextState.etag,system_prompt:systemPrompt.value,user_intent:userIntent.value});contextState=saved;contextStatus.textContent=t('settings.savedNextSession');}
+      catch(error){contextStatus.textContent=error.message;}
+    }));
+    contextButtons.append(button(t('settings.clearContext'),async()=>{
+      if(!window.confirm(t('settings.clearContextConfirm')))return;
+      try{contextState=await apiPost('settings/context/clear',{etag:contextState.etag,confirm:true});systemPrompt.value='';userIntent.value='';contextStatus.textContent=t('settings.contextCleared');}
+      catch(error){contextStatus.textContent=error.message;}
+    }));contextCard.append(contextButtons);contextStatus=report(contextCard,'');
+
+    const notificationsCard=card(t('settings.notifications'),t('settings.notificationsScope'));
+    const notificationsEnabled=checkbox(notificationsCard,'settings.notificationsEnabled',config.notifications.enabled);
+    const allowSimulated=checkbox(notificationsCard,'settings.allowSimulatedAlerts',config.notifications.allow_simulated_alerts);
+    const allowOracleNotifications=checkbox(notificationsCard,'settings.allowOracleNotifications',config.notifications.allow_scopeoracle_notifications,'settings.oracleNotificationConsent');
+    const thresholdInput=element('input');thresholdInput.type='range';thresholdInput.min='0';thresholdInput.max='1';thresholdInput.step='0.01';thresholdInput.value=String(config.notifications.score_threshold);
+    const thresholdOutput=element('output',Number(config.notifications.score_threshold).toFixed(2));thresholdInput.oninput=()=>{thresholdOutput.textContent=Number(thresholdInput.value).toFixed(2);};
+    const thresholdWrap=element('span');thresholdWrap.className='settings-range';thresholdWrap.append(thresholdInput,thresholdOutput);
+    field(notificationsCard,t('settings.mockThreshold'),thresholdWrap,t('settings.mockThresholdHelp'));
+    const cooldown=element('input');cooldown.type='number';cooldown.min='0';cooldown.max='3600';cooldown.step='1';cooldown.value=String(config.notifications.cooldown_seconds);
+    field(notificationsCard,t('settings.cooldown'),cooldown);
+    const crossing=checkbox(notificationsCard,'settings.thresholdCrossing',config.notifications.notify_on_threshold_crossing);
+    const stale=checkbox(notificationsCard,'settings.suppressStale',config.notifications.suppress_stale_predictions);
+    notificationsCard.append(element('p',t('settings.osAuthorization',{status:payload.notifications.macos_authorization.status,reason:payload.notifications.macos_authorization.reason||'—',alertSetting:payload.notifications.macos_authorization.alert_setting||'—'})),element('small',t('settings.notificationSubmittedOnly')));
+    const testAlertButton=button(t('settings.testAlert'),async()=>{
+      alertStatus.textContent=t('settings.testAlertRunning');testAlertButton.disabled=true;
+      try{const result=await apiPost('settings/test-alert',{});lastTest=result;alertStatus.textContent=t('settings.testAlertResult',{status:result.delivery_status,reason:result.delivery_reason||'—'});openTestAlert.disabled=false;}
+      catch(error){alertStatus.textContent=error.message;}
+      finally{testAlertButton.disabled=false;}
+    });
+    let lastTest=null;const openTestAlert=button(t('settings.openTestAlert'),async()=>{if(!lastTest)return;await focusPrediction(lastTest.session_id,lastTest.prediction_id);});openTestAlert.disabled=true;
+    notificationsCard.append(testAlertButton,openTestAlert);alertStatus=report(notificationsCard,'');
+
+    const controllerCard=card(t('settings.controller'),t('settings.controllerNotice'));
+    const controllerEnabled=checkbox(controllerCard,'settings.controllerEnabled',config.controller.enabled,'settings.controllerEvaluateOnly');
+    controllerCard.append(element('p',t('settings.enforcementState',{state:config.controller.enforcement_enabled?t('settings.enabled'):t('settings.disabled')})),element('p',t('settings.policyContext',{state:contextState.context?t('settings.contextConfigured'):t('settings.contextMissing')})));
+    if(config.controller.policy)controllerCard.append(disclosure('settings.policyDetails',config.controller.policy));
+    else controllerCard.append(element('small',t('settings.policyMissing')));
+    const command=element('input');command.type='text';command.maxLength=4096;command.placeholder='touch /absolute/path';
+    field(controllerCard,t('settings.policySample'),command,t('settings.policyEvaluationHelp'));
+    const evaluate=button(t('settings.evaluatePolicy'),async()=>{
+      evaluationResult.textContent=t('settings.evaluating');evaluate.disabled=true;
+      try{const result=await apiPost('settings/controller/evaluate',{command:command.value});evaluationResult.textContent=JSON.stringify(result,null,2);}
+      catch(error){evaluationResult.textContent=error.message;}
+      finally{evaluate.disabled=false;}
+    });
+    evaluationResult=element('pre');evaluationResult.className='settings-result';controllerCard.append(evaluate,evaluationResult);
+
+    const save=button(t('settings.save'),async()=>{
+      save.disabled=true;statusLine.textContent=t('settings.saving');
+      const values={
+        capture:{default_mode:captureMode.value,redaction_enabled:true,raw_event_retention:false},
+        storage:{retention_days:Number(captureCard.querySelector('input[type="number"]').value)},
+        inspector:{auto_open:autoOpen.checked},
+        engine:{enabled:engineEnabled.checked,predictor:predictor.value||null,scopeoracle_model_id:model.value},
+        prediction:{enabled:predictionEnabled.checked,allow_mock:allowMock.checked},
+        controller:{enabled:controllerEnabled.checked},
+        notifications:{enabled:notificationsEnabled.checked,allow_simulated_alerts:allowSimulated.checked,allow_scopeoracle_notifications:allowOracleNotifications.checked,score_threshold:Number(thresholdInput.value),cooldown_seconds:Number(cooldown.value),notify_on_threshold_crossing:crossing.checked,suppress_stale_predictions:stale.checked}
+      };
+      try{const saved=await apiPost('settings',{config:values,etag:payload.config_etag,detailed_capture_consent:detailedConsent||config.capture.default_mode==='detailed'});payload.config_etag=saved.etag;payload.config=saved.config;statusLine.textContent=t('settings.savedNextSession');}
+      catch(error){statusLine.textContent=error.message;}
+      finally{save.disabled=false;}
+    });
+    const undo=button(t('settings.undo'),()=>settingsPage());
+    const reset=button(t('settings.reset'),async()=>{
+      if(!window.confirm(t('settings.resetConfirm')))return;
+      reset.disabled=true;statusLine.textContent=t('settings.saving');
+      try{await apiPost('settings/reset',{etag:payload.config_etag,confirm:true});statusLine.textContent=t('settings.resetDone');setTimeout(()=>{if(page==='Settings')settingsPage();},500);}
+      catch(error){statusLine.textContent=error.message;}
+      finally{reset.disabled=false;}
+    });
+    const actions=element('div');actions.className='settings-actions settings-footer-actions';actions.append(save,undo,reset);content.append(actions);statusLine=report(content,'');
+  }).catch(error=>{
+    if(request!==detailVersion||page!=='Settings')return;
+    const message=element('p',error.message);message.className='deep-link-error';message.setAttribute('role','alert');content.replaceChildren(message,button(t('settings.reload'),()=>settingsPage()));
+  });
 }
 async function poll(){
   const guard=store.controller;

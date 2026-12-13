@@ -67,6 +67,21 @@ def one_tool_turn():
 
 @unittest.skipUnless(HAS_SCOPEORACLE, "ScopeOracle source is needed to validate its runtime schema")
 class ScopeOracleRuntimeAdapterTests(unittest.TestCase):
+    def test_factory_candidate_registry_checkpoint_is_accepted_by_runtime_loader(self):
+        registry = ROOT / "artifacts/phase-6/registry/scopeoracle-weighted-v2"
+        if not (registry / "manifest.json").is_file() or not (registry / "model.safetensors").is_file():
+            self.skipTest("Phase 6 candidate artifact is not installed")
+        manifest = json.loads((registry / "manifest.json").read_text(encoding="utf-8"))
+        checkpoint, digest, loaded_manifest = runtime._checkpoint_selection(
+            SCOPEORACLE_ROOT,
+            "scopeoracle-weighted-v2",
+            str(registry / "model.safetensors"),
+            manifest["checkpoint_sha256"],
+        )
+        self.assertEqual(checkpoint, registry / "model.safetensors")
+        self.assertEqual(digest, manifest["checkpoint_sha256"])
+        self.assertEqual(loaded_manifest["model_id"], "scopeoracle-weighted-v2")
+
     def test_exact_detailed_exec_json_turn_maps_to_one_scoped_event(self):
         trajectory, provenance, omissions = map_events(one_tool_turn())
         mapped = trajectory.events

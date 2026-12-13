@@ -7,6 +7,7 @@ const crypto = require('node:crypto');
 const http = require('node:http');
 const { spawn, spawnSync } = require('node:child_process');
 const { resolveExecutable } = require('./launcher/resolve-executable');
+const { resolveScopeOracleModel } = require('./model-registry');
 
 const MAX_RESPONSE_BYTES = 256 * 1024;
 const SOCKET_NAME = 'e.sock';
@@ -19,7 +20,9 @@ function runtimePaths(store) {
     config: path.join(directory, 'runtime.json'),
     state: path.join(directory, 'state.json'),
     lock: path.join(directory, 'start.lock'),
-    log: path.join(directory, 'engine.log')
+    log: path.join(directory, 'engine.log'),
+    ownership: path.join(directory, 'ownership.json'),
+    leases: path.join(directory, 'leases')
   };
 }
 
@@ -68,8 +71,11 @@ function safeUnlinkSocket(file) {
 function engineConfig(paths) {
   const value = readPrivateJson(paths.config);
   if (!value) return null;
+  if (value.predictor_type === 'scopeoracle' && value.scopeoracle_model_id === undefined) value.scopeoracle_model_id = 'legacy';
   if (value.schema_version !== '0.1.0' || value.socket_path !== paths.socket || value.state_path !== paths.state || typeof value.token !== 'string' || !/^[0-9a-f]{64}$/.test(value.token) || !['mock', 'scopeoracle'].includes(value.predictor_type)) throw new Error('Engine runtime config failed validation');
-  if (value.predictor_type === 'scopeoracle' && (typeof value.scopeoracle_root !== 'string' || !path.isAbsolute(value.scopeoracle_root) || !Number.isInteger(value.scopeoracle_timeout_ms) || value.scopeoracle_timeout_ms < 100 || value.scopeoracle_timeout_ms > 30000)) throw new Error('ScopeOracle runtime config failed validation');
+  if (value.predictor_type === 'scopeoracle' && (typeof value.scopeoracle_root !== 'string' || !path.isAbsolute(value.scopeoracle_root) || !Number.isInteger(value.scopeoracle_timeout_ms) || value.scopeoracle_timeout_ms < 100 || value.scopeoracle_timeout_ms > 30000 || typeof value.scopeoracle_model_id !== 'string' || !/^[a-z][a-z0-9._-]{0,63}$/.test(value.scopeoracle_model_id))) throw new Error('ScopeOracle runtime config failed validation');
+  if (value.predictor_type === 'scopeoracle' && value.scopeoracle_model_id === 'legacy' && (value.scopeoracle_checkpoint_path !== undefined || value.scopeoracle_checkpoint_sha256 !== undefined)) throw new Error('Legacy ScopeOracle cannot override its checkpoint');
+  if (value.predictor_type === 'scopeoracle' && value.scopeoracle_model_id !== 'legacy' && (typeof value.scopeoracle_checkpoint_path !== 'string' || !path.isAbsolute(value.scopeoracle_checkpoint_path) || !/^[0-9a-f]{64}$/.test(value.scopeoracle_checkpoint_sha256 || ''))) throw new Error('ScopeOracle candidate runtime config failed validation');
   return value;
 }
 
@@ -101,8 +107,12 @@ function requestEngine(config, method, requestPath, body, timeoutMs = 1000) {
 
 function scopeOracleEnvironment(options = {}) {
   const root = path.resolve(options.scopeOracleRoot || process.env.AGENZER_SCOPEORACLE_ROOT || path.join(os.homedir(), 'ScopeOracle'));
+  const oraclePython = path.join(root, '.venv', 'bin', 'python');
   const projectPython = path.resolve(__dirname, '../../.venv-phase4.1/bin/python');
-  return { root, python: options.python || process.env.AGENZER_PYTHON || (fs.existsSync(projectPython) ? projectPython : resolveExecutable('python3')) };
+  const python = options.python || process.env.AGENZER_PYTHON ||
+    (fs.existsSync(oraclePython) ? oraclePython : null) ||
+    (fs.existsSync(projectPython) ? projectPython : null) || resolveExecutable('python3');
+  return { root, python };
 }
 
 function findPython(predictor = 'mock', options = {}) {
@@ -120,6 +130,12 @@ function buildRuntimeConfig(paths, predictor = 'mock', options = {}) {
     config.scopeoracle_root = scopeOracleEnvironment(options).root;
     config.scopeoracle_timeout_ms = Math.max(100, Math.min(30_000, options.timeoutMs || 30_000));
     config.scopeoracle_queue_capacity = Math.max(1, Math.min(8, options.queueCapacity || 2));
+    const model = resolveScopeOracleModel(options.scopeOracleModelId || 'legacy', config.scopeoracle_root);
+    config.scopeoracle_model_id = model.modelId;
+    if (model.modelId !== 'legacy') {
+      config.scopeoracle_checkpoint_path = model.checkpointPath;
+      config.scopeoracle_checkpoint_sha256 = model.checkpointSha256;
+    }
   }
   return config;
 }
@@ -151,7 +167,10 @@ function launchEngine(store, predictor = 'mock', options = {}) {
     if (existingConfig && existingState && processPresent(existingState.pid)) {
       if (existingConfig.predictor_type !== predictor) throw new Error(`Engine is already running with predictor ${existingConfig.predictor_type}`);
       if (predictor === 'scopeoracle' && existingConfig.scopeoracle_root !== scopeOracleEnvironment(options).root) throw new Error('Engine is already running with a different ScopeOracle root; stop it before changing model roots');
-      return { paths, config: existingConfig, state: existingState, started: false };
+      if (predictor === 'scopeoracle' && (existingConfig.scopeoracle_model_id || 'legacy') !== (options.scopeOracleModelId || 'legacy')) throw new Error('Engine is already running with a different ScopeOracle model; stop it before changing model selection');
+      if (options.persistent === true) { try { fs.unlinkSync(paths.ownership); } catch (error) { if (error.code !== 'ENOENT') throw error; } }
+      const sessionLease = options.autoManaged === true && options.sessionId ? createEngineSessionLease(store, options.sessionId) : null;
+      return { paths, config: existingConfig, state: existingState, started: false, sessionLease };
     }
     if (existingState && processPresent(existingState.pid)) throw new Error('Engine process is running but its authenticated endpoint is unavailable; it was left untouched');
     safeUnlinkSocket(paths.socket);
@@ -176,11 +195,14 @@ function launchEngine(store, predictor = 'mock', options = {}) {
     if (!child.pid) throw new Error('Python Engine process could not be started');
     const predictorState = predictor === 'mock'
       ? { type: 'mock', name: 'deterministic-mock', version: '0.1.0', simulation: true }
-      : { type: 'scopeoracle', name: 'ScopeOracle', version: 'fold1-proposed_v2', simulation: false, experimental: true, shadow_mode: true };
+      : { type: 'scopeoracle', name: 'ScopeOracle', version: (options.scopeOracleModelId || 'legacy') === 'legacy' ? 'fold1-proposed_v2' : `factory-${options.scopeOracleModelId}`, model_id: options.scopeOracleModelId || 'legacy', simulation: false, experimental: true, shadow_mode: true };
     writePrivateJson(paths.state, { schema_version: '0.1.0', status: 'STARTING', pid: child.pid, predictor: predictorState, socket_path: paths.socket, started_at: new Date().toISOString(), simulation: predictor === 'mock', model_loaded: false });
+    if (options.autoManaged === true) writePrivateJson(paths.ownership, { schema_version: '0.1.0', owner: 'agenzer-codex-session', created_at: new Date().toISOString() });
+    else { try { fs.unlinkSync(paths.ownership); } catch (error) { if (error.code !== 'ENOENT') throw error; } }
+    const sessionLease = options.autoManaged === true && options.sessionId ? createEngineSessionLease(store, options.sessionId) : null;
     child.on('error', error => { try { fs.appendFileSync(paths.log, `engine process error: ${error.code || 'spawn_error'}\n`, { mode: 0o600 }); } catch {} });
     child.unref();
-    return { paths, config, state: null, started: true, childPid: child.pid };
+    return { paths, config, state: null, started: true, childPid: child.pid, sessionLease };
   } finally {
     fs.closeSync(lockFd);
     try { fs.unlinkSync(paths.lock); } catch {}
@@ -212,12 +234,13 @@ async function engineStatus(store) {
     if (response.statusCode !== 200 || !['READY', 'BUSY', 'DEGRADED', 'ERROR'].includes(response.body.status)) throw new Error('health response invalid');
     return { ...response.body, process_present: true };
   } catch {
-    return { status: 'UNAVAILABLE', predictor: state.predictor || null, process_present: true, reason: 'process_exists_endpoint_unavailable' };
+    const starting = state.status === 'STARTING';
+    return { status: starting ? 'STARTING' : 'UNAVAILABLE', predictor: state.predictor || null, process_present: true, reason: starting ? 'engine_initializing' : 'process_exists_endpoint_unavailable' };
   }
 }
 
-async function stopEngine(store, { waitMs = 5000, removeRuntimeFiles = true } = {}) {
-  const paths = runtimePaths(store); const config = engineConfig(paths); const state = readPrivateJson(paths.state);
+async function stopEngineUnlocked(paths, { waitMs = 5000, removeRuntimeFiles = true } = {}) {
+  const config = engineConfig(paths); const state = readPrivateJson(paths.state);
   if (!config || !state) return { status: 'STOPPED', stopped: false };
   if (!processPresent(state.pid)) {
     safeUnlinkSocket(paths.socket);
@@ -234,6 +257,94 @@ async function stopEngine(store, { waitMs = 5000, removeRuntimeFiles = true } = 
   return { status: 'STOPPED', stopped: true };
 }
 
+function readActiveLeases(paths, { prune = false } = {}) {
+  ensurePrivateDirectory(paths.leases);
+  const active = [];
+  for (const name of fs.readdirSync(paths.leases)) {
+    if (!/^[0-9a-f-]{36}\.json$/i.test(name)) continue;
+    const file = path.join(paths.leases, name);
+    let lease;
+    try { lease = readPrivateJson(file, 4096); }
+    catch { continue; }
+    const alive = processPresent(lease.pid);
+    if (!alive) {
+      if (prune) { try { fs.unlinkSync(file); } catch {} }
+      continue;
+    }
+    // Any live PID is preserved without guessing whether its lease is stale or its PID was reused.
+    // This is conservative: it may leave an Engine running, but never kills that PID.
+    active.push({ file, lease });
+  }
+  return active;
+}
+
+function createEngineSessionLease(store, sessionId) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId || '')) throw new Error('Engine lease requires a valid AgenZer session UUID');
+  const paths = runtimePaths(store);
+  ensurePrivateDirectory(paths.directory);
+  ensurePrivateDirectory(paths.leases);
+  const id = crypto.randomUUID();
+  const file = path.join(paths.leases, `${id}.json`);
+  const write = () => writePrivateJson(file, { schema_version: '0.1.0', lease_id: id, session_id: sessionId, pid: process.pid, heartbeat_at: new Date().toISOString() });
+  write();
+  const timer = setInterval(() => { try { write(); } catch {} }, 3000);
+  timer.unref?.();
+  return { paths, file, timer };
+}
+
+function registerEngineSessionLease(store, sessionId) {
+  const paths = runtimePaths(store);
+  ensurePrivateDirectory(path.resolve(store));
+  ensurePrivateDirectory(paths.directory);
+  const lockFd = acquireStartLock(paths);
+  try { return createEngineSessionLease(store, sessionId); }
+  finally {
+    fs.closeSync(lockFd);
+    try { fs.unlinkSync(paths.lock); } catch {}
+  }
+}
+
+async function releaseEngineSessionLease(store, lease) {
+  if (!lease) return { status: 'NOT_LEASED', stopped: false };
+  clearInterval(lease.timer);
+  const paths = lease.paths || runtimePaths(store);
+  ensurePrivateDirectory(paths.directory);
+  const lockFd = acquireStartLock(paths);
+  try {
+    try {
+      const info = fs.lstatSync(lease.file);
+      if (info.isFile() && !info.isSymbolicLink() && (typeof process.getuid !== 'function' || info.uid === process.getuid())) fs.unlinkSync(lease.file);
+    } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    const remaining = readActiveLeases(paths, { prune: true });
+    let ownership = null;
+    try { ownership = readPrivateJson(paths.ownership); } catch {}
+    if (remaining.length || ownership?.owner !== 'agenzer-codex-session') return { status: remaining.length ? 'IN_USE' : 'PERSISTENT', stopped: false, active_sessions: remaining.length };
+    const result = await stopEngineUnlocked(paths);
+    if (result.status === 'STOPPED') { try { fs.unlinkSync(paths.ownership); } catch (error) { if (error.code !== 'ENOENT') throw error; } }
+    return { ...result, active_sessions: 0 };
+  } finally {
+    fs.closeSync(lockFd);
+    try { fs.unlinkSync(paths.lock); } catch {}
+  }
+}
+
+async function stopEngine(store, options = {}) {
+  const paths = runtimePaths(store);
+  ensurePrivateDirectory(path.resolve(store));
+  ensurePrivateDirectory(paths.directory);
+  const lockFd = acquireStartLock(paths);
+  try {
+    const active = readActiveLeases(paths, { prune: true });
+    if (active.length) return { status: 'IN_USE', stopped: false, active_sessions: active.length };
+    const result = await stopEngineUnlocked(paths, options);
+    if (result.status === 'STOPPED') { try { fs.unlinkSync(paths.ownership); } catch (error) { if (error.code !== 'ENOENT') throw error; } }
+    return result;
+  } finally {
+    fs.closeSync(lockFd);
+    try { fs.unlinkSync(paths.lock); } catch {}
+  }
+}
+
 function engineDoctor(store) {
   const python = findPython('mock');
   let pythonVersion = null;
@@ -243,7 +354,7 @@ function engineDoctor(store) {
   }
   const paths = runtimePaths(store);
   const oracle = scopeOracleEnvironment();
-  return { platform: process.platform, python_executable: python, python_version: pythonVersion, scopeoracle_python: oracle.python, scopeoracle_root: oracle.root, runtime_directory: paths.directory, unix_socket_path_bytes: Buffer.byteLength(paths.socket), unix_socket_supported: Boolean(python && process.platform !== 'win32'), predictor_available: ['mock', 'scopeoracle'], dependencies: 'Mock: Python standard library; ScopeOracle: pinned local MLX environment and cached research artifacts', external_network: false };
+  return { platform: process.platform, python_executable: python, python_version: pythonVersion, scopeoracle_python: oracle.python, scopeoracle_root: oracle.root, runtime_directory: paths.directory, unix_socket_path_bytes: Buffer.byteLength(paths.socket), unix_socket_supported: Boolean(python && process.platform !== 'win32'), predictor_available: ['mock', 'scopeoracle'], scopeoracle_model_id: 'configured by engine.scopeoracle_model_id; legacy by default', dependencies: 'Mock: Python standard library; ScopeOracle: pinned local MLX environment and cached research artifacts', external_network: false };
 }
 
-module.exports = { runtimePaths, ensurePrivateDirectory, readPrivateJson, requestEngine, launchEngine, waitForEngine, engineStatus, stopEngine, engineDoctor, processPresent };
+module.exports = { runtimePaths, ensurePrivateDirectory, readPrivateJson, requestEngine, launchEngine, waitForEngine, engineStatus, stopEngine, engineDoctor, scopeOracleEnvironment, processPresent, registerEngineSessionLease, releaseEngineSessionLease, readActiveLeases };

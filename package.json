@@ -1,0 +1,33 @@
+{
+  "name": "agenzer",
+  "version": "0.1.0-alpha",
+  "private": true,
+  "description": "Non-intrusive predictive security debugger for AI agents (experimental research preview)",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "agenzer": "bin/agenzer"
+  },
+  "files": [
+    "apps/cli/",
+    "apps/monitor/",
+    "apps/engine/engine.py",
+    "apps/engine/src/**/*.py",
+    "apps/engine/tools/scopeoracle_runtime.py",
+    "apps/engine/tools/requirements-scopeoracle-mlx.txt",
+    "apps/debugger/public/",
+    "apps/notifications/",
+    "apps/factory/*.py",
+    "packages/analysis-core/",
+    "scripts/",
+    "docs/phase-7/",
+    "bin/",
+    "LICENSE",
+    "README.md",
+    "CHANGELOG.md",
+    "THIRD_PARTY_NOTICES.md",
+    "SECURITY.md"
+  ]
+}

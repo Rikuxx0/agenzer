@@ -4,6 +4,13 @@ const { randomUUID } = require('node:crypto');
 const { appendAlert, listAlerts } = require('./storage');
 const { deliverNotification } = require('../../notifications/notification-adapter');
 
+function safeDeliveryDiagnostics(value) {
+  if (!value || typeof value !== 'object') return null;
+  const keys = ['before_authorization_status', 'before_alert_setting', 'after_authorization_status', 'after_alert_setting', 'submitted_authorization_status', 'submitted_alert_setting'];
+  const result = Object.fromEntries(keys.filter(key => typeof value[key] === 'string').map(key => [key, value[key]]));
+  return Object.keys(result).length ? result : null;
+}
+
 class AlertManager {
   constructor({ store, policy, notifier = deliverNotification, now = () => Date.now() }) {
     this.store = store;
@@ -64,8 +71,10 @@ class AlertManager {
     try { submitted = await this.notifier(alert); }
     catch { submitted = { status: 'FAILED', reason: 'notification_adapter_error' }; }
     if (!submitted || typeof submitted.status !== 'string') submitted = { status: 'FAILED', reason: 'invalid_notification_result' };
-    appendAlert(this.store, { ...alert, delivery_status: submitted.status, delivery_reason: submitted.reason || null });
-    return { ...alert, delivery_status: submitted.status, delivery_reason: submitted.reason || null };
+    const deliveryDiagnostics = safeDeliveryDiagnostics(submitted.diagnostics);
+    const outcome = { ...alert, delivery_status: submitted.status, delivery_reason: submitted.reason || null, ...(deliveryDiagnostics ? { delivery_diagnostics: deliveryDiagnostics } : {}) };
+    appendAlert(this.store, outcome);
+    return outcome;
   }
 
   async evaluateScopeOracle(prediction, latestObservedSequence) {
@@ -109,9 +118,11 @@ class AlertManager {
     try { submitted = await this.notifier(alert); }
     catch { submitted = { status: 'FAILED', reason: 'notification_adapter_error' }; }
     if (!submitted || typeof submitted.status !== 'string') submitted = { status: 'FAILED', reason: 'invalid_notification_result' };
-    appendAlert(this.store, { ...alert, delivery_status: submitted.status, delivery_reason: submitted.reason || null });
-    return { ...alert, delivery_status: submitted.status, delivery_reason: submitted.reason || null };
+    const deliveryDiagnostics = safeDeliveryDiagnostics(submitted.diagnostics);
+    const outcome = { ...alert, delivery_status: submitted.status, delivery_reason: submitted.reason || null, ...(deliveryDiagnostics ? { delivery_diagnostics: deliveryDiagnostics } : {}) };
+    appendAlert(this.store, outcome);
+    return outcome;
   }
 }
 
-module.exports = { AlertManager };
+module.exports = { AlertManager, safeDeliveryDiagnostics };

@@ -17,7 +17,7 @@ def utc_now() -> str:
 
 
 class EngineService:
-    def __init__(self, predictor: Predictor | None = None, *, cache_capacity: int = 2048) -> None:
+    def __init__(self, predictor: Predictor | None = None, *, cache_capacity: int = 2048, predictor_config: dict[str, Any] | None = None) -> None:
         self.predictor = predictor or DeterministicMockPredictor()
         self.predictor_type = self.predictor.capabilities().get("type", "custom")
         self.cache_capacity = max(1, min(cache_capacity, 8192))
@@ -29,7 +29,7 @@ class EngineService:
         self._last_error: str | None = None
         self.status = "STARTING"
         try:
-            self.predictor.initialize({"type": self.predictor_type})
+            self.predictor.initialize({"type": self.predictor_type, **(predictor_config or {})})
             health = self.predictor.health()
             self.status = "READY" if health.get("initialized") is True else "ERROR"
         except Exception as error:
