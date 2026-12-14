@@ -586,7 +586,7 @@ SAFEは包括的な安全性を保証するものではない。
 
 確率としての妥当性が検証されていない値は、逸脱確率ではなくリスクスコアとして表示する。
 
-Phase 3 adds an opt-in local Engine and a deterministic test-only Predictor. Mock outputs are tagged `simulation=true` and `score_semantics=synthetic_test_signal`; they are not risk estimates, authorization decisions, or SAFE guarantees. See [Phase 3 Engine API](phase-3/Prediction-API-Specification.md) and [Phase 3 security assessment](phase-3/Security-Assessment.md).
+AgenZer supports an opt-in local Engine and a deterministic test-only Predictor. Mock outputs are tagged `simulation=true` and `score_semantics=synthetic_test_signal`; they are not risk estimates, authorization decisions, or SAFE guarantees. See [Architecture](Architecture.md).
 
 ---
 
@@ -641,7 +641,7 @@ Protect Modeは初期開発段階では実験的機能として扱う。
 | NFR-PER-004 | CPUおよびメモリ使用量を計測できること |
 | NFR-PER-005 | イベント量に対するキューおよび保存容量の上限を管理すること |
 
-数値目標はPhase 0の実測結果を基に設定する。
+数値目標は初期調査の実測結果を基に設定する。
 
 ### 10.2. Reliability
 
@@ -826,7 +826,7 @@ ScopeOracleの研究評価と連携し、以下を評価する。
 
 ## 14. Development Scope
 
-### 14.1. Phase 0 — Feasibility Study
+### 14.1. Feasibility Study
 
 - 純正Codex CLIの起動方式の検証
 - TTY・標準入出力の維持
@@ -838,7 +838,7 @@ ScopeOracleの研究評価と連携し、以下を評価する。
 - Agent Capability Matrixの作成
 - 共通イベント仕様の策定
 
-### 14.2. Phase 1 — CLI and Monitor
+### 14.2. CLI and Monitor
 
 - CLI Launcher
 - Codex Adapter
@@ -849,7 +849,7 @@ ScopeOracleの研究評価と連携し、以下を評価する。
 - Local Storage
 - Local IPC
 
-### 14.3. Phase 2 — Dynamic Analysis
+### 14.3. Dynamic Analysis
 
 - Debugger UI
 - Session Explorer
@@ -858,7 +858,7 @@ ScopeOracleの研究評価と連携し、以下を評価する。
 - Trace Replay
 - Behavior Graph
 
-### 14.4. Phase 3 — Prediction and Notification
+### 14.4. Prediction and Notification
 
 - Engine API
 - Mock Predictor
@@ -868,7 +868,7 @@ ScopeOracleの研究評価と連携し、以下を評価する。
 - OS Notification
 - Alert Inspector
 
-### 14.5. Phase 4 — ScopeOracle Integration
+### 14.5. ScopeOracle Integration
 
 - ScopeOracle Adapter
 - Feature Extractor
@@ -876,7 +876,7 @@ ScopeOracleの研究評価と連携し、以下を評価する。
 - Prediction Result Normalization
 - Predictive Watchpoint
 
-### 14.6. Phase 5 — Runtime Security
+### 14.6. Runtime Security
 
 - Authorization Inspector
 - Authorization Policy Management
@@ -884,9 +884,9 @@ ScopeOracleの研究評価と連携し、以下を評価する。
 - Human Review
 - 対応可能な操作への介入
 
-実行制御の開発はPhase 0の技術検証結果に依存する。
+実行制御の開発は初期調査の技術検証結果に依存する。
 
-### 14.7. Phase 6 — Factory
+### 14.7. Factory
 
 - Experiment Runner
 - Trace Collection
@@ -897,7 +897,7 @@ ScopeOracleの研究評価と連携し、以下を評価する。
 - Model Registry
 - Model Export
 
-### 14.8. Phase 7 — Integration and Release
+### 14.8. Integration and Release
 
 - 統合テスト
 - セキュリティテスト
@@ -947,7 +947,7 @@ ScopeOracleの研究性能や実行制御の技術的制約によって達成で
 
 ## 16. Technical Constraints
 
-以下の事項はPhase 0で検証する。
+以下の事項は初期調査で検証する。
 
 - Codex CLIの利用可能なHooks
 - Hooksから取得可能なイベントの種類と粒度

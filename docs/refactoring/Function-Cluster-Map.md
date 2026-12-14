@@ -26,7 +26,9 @@ flowchart TD
   Engine --> Predictor[Mock or ScopeOracle adapter]
   Connector --> Prediction[(Prediction records)]
   Connector --> Alert[AlertManager]
-  Alert --> Notify[Notification adapter]
+  Alert --> History[(Threshold history)]
+  Bridge -->|matching interrupted Turn| Launch
+  Launch -->|confirmed automatic interruption and delivery enabled| Notify[Notification adapter]
   Connector --> Eligibility[Pure interruption eligibility]
   Eligibility --> Bridge
   Bridge -->|turn/interrupt RPC and later lifecycle event| Monitor
@@ -35,7 +37,7 @@ flowchart TD
   LocalAPI --> Browser[Debugger browser entrypoint]
   Browser --> SessionStore[SessionStore event paging]
   Browser --> Inspector[Trace / Graph / Replay / Inspector / Settings]
-  Notify -->|validated alert ID on click| CLIAlert[agenzer alert open]
+  Notify -->|validated confirmation event ID on click| CLIAlert[agenzer alert open]
   CLIAlert --> LocalAPI
 
   Factory[Offline Factory commands] --> Data[Read-only ScopeJudge adapter]

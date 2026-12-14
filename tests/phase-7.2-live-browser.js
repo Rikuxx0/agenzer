@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agenzer-phase71-browser-'));
 const project = path.join(root, 'project'); fs.mkdirSync(project);
-const screenshots = path.resolve(process.env.AGENZER_SCREENSHOT_DIR || 'docs/phase-7.1/screenshots');
+const screenshots = path.resolve(process.env.AGENZER_SCREENSHOT_DIR || 'artifacts/screenshots/phase-7.2-live-browser');
 fs.mkdirSync(screenshots, { recursive: true });
 const cli = path.resolve(__dirname, '../apps/cli/agenzer.js');
 let debuggerProcess, chrome;

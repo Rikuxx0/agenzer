@@ -17,7 +17,10 @@ flowchart LR
   Controller -->|turn/interrupt request| Bridge
   Bridge -->|turn lifecycle confirmation| Monitor
   Connector --> Alerts[Alert Manager]
-  Alerts --> Notify[Notification Adapter]
+  Alerts -->|threshold history| Store
+  Bridge -->|matching interrupted Turn| CLI
+  CLI -->|confirmed automatic interruption and delivery enabled| Notify[Notification Adapter]
+  Notify -->|native click with confirmation event ID| CLI
   CLI --> Debugger[Authenticated Local Debugger]
   Debugger --> Store
   Debugger --> CLI
@@ -34,7 +37,7 @@ flowchart LR
 - **Runtime Controller (`apps/monitor/controller`)** checks whether a prediction is eligible to become an experimental interruption candidate, matches session/connection/thread/turn/context, requests interruption, confirms lifecycle outcome, and records audit facts. Automatic interruption remains disabled by default.
 - **Engine (`apps/engine`)** validates the request contract, routes to Mock or ScopeOracle, and returns a prediction. ScopeOracle mathematical code and checkpoint formats are versioned research artifacts.
 - **Debugger (`apps/debugger/public`)** reads authenticated local API data and renders sessions, trace, graph, replay, settings, and inspector state. Notification/deep-link IDs select a session/event/prediction through this same API.
-- **Notifications (`apps/notifications`)** applies notification policy, invokes the macOS helper when available, and keeps the existing CLI/AppleScript fallback. OS permission is controlled by macOS.
+- **Alert Manager** saves threshold crossings for the Debugger. The CLI checks interruption confirmation, duplicate events, notification preference and cooldown before calling the [notification adapter](../apps/notifications/notification-adapter.js). macOS controls delivery. The AppleScript fallback cannot handle clicks. See the [notification policy and correlation limits](prediction-quality/Policy-Correction-Report.md).
 - **Factory (`apps/factory`)** adapts the existing ScopeJudge dataset, trains/evaluates candidates, audits artifacts, and updates the model registry. It is an offline research path, not a runtime authorization component.
 
 ## Safety invariants
@@ -59,7 +62,7 @@ flowchart LR
 | Debugger authorization | `serveUi` request-handler closure | One random token, loopback Host/Origin binding, and one launched target. Browser code does not persist the token. |
 | Browser session pages | `SessionStore` | One selected session and abortable event paging; view filters stay in the browser module. |
 | Engine predictor/cache and runtime socket | `EngineService` / Engine process | Service owns predictor and idempotency; server owns authenticated local transport and private runtime files. |
-| Notification send and click callback | Short-lived Swift helper | OS owns notification authorization and click delivery; the helper forwards only a validated Alert ID. |
+| Notification send and click callback | Short-lived Swift helper | macOS controls authorization and click delivery. The helper forwards the validated confirmation event ID through the existing alert link. |
 
 The [Function Cluster Map](refactoring/Function-Cluster-Map.md) lists the
 primary function groups, module interfaces, and call/data paths. The

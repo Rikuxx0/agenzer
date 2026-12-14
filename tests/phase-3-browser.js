@@ -14,7 +14,7 @@ const { appendPrediction, appendAlert } = require('../apps/monitor/prediction/st
 const { launchEngine, waitForEngine, stopEngine } = require('../apps/cli/engine-manager');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'p3-'));
-const screenshots = 'docs/phase-3/screenshots';
+const screenshots = 'artifacts/screenshots/phase-3-browser';
 fs.mkdirSync(screenshots, { recursive: true });
 const sessionId = randomUUID(), otherSessionId = randomUUID();
 let chrome, server;

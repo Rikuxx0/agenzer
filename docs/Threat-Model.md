@@ -1,6 +1,6 @@
 # Threat Model — AgenZer
 
-This document records the Phase 1 boundaries. The Engine, prediction, alert, and notification additions are assessed in [Phase 3 Security Assessment](phase-3/Security-Assessment.md).
+This document covers the launcher, Monitor and Inspector. See [Architecture](Architecture.md) for prediction and notification boundaries.
 
 ## Assets and boundaries
 
@@ -22,4 +22,4 @@ Observe mode is not enforcement and is not tamper-proof against same-user agents
 
 ## Test evidence and open work
 
-Synthetic tests cover capture filtering/redaction, malformed/cross-session storage, setup merge, API authorization predicates, concurrency, and correlation. Real shared-daemon routing, socket listener, browser Origin/DNS behavior, disk-full, monitor crash, queue overflow, and malicious same-UID process behavior remain unverified. See [Phase 1 security assessment](phase-1/Security-Assessment.md).
+Synthetic tests cover capture filtering/redaction, malformed/cross-session storage, setup merge, API authorization predicates, concurrency, and correlation. Real shared-daemon routing, socket listener, browser Origin/DNS behavior, disk-full, monitor crash, queue overflow, and malicious same-UID process behavior remain unverified.

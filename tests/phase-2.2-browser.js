@@ -3,7 +3,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spa
 const {once}=require('node:events'),assert=require('node:assert/strict');
 const {makeEvent}=require('../apps/cli/agenzer'),{appendSessionEvent,readSession}=require('../apps/monitor/storage');
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'agenzer-browser-'));
-const screenshots='docs/phase-2.2/screenshots';fs.mkdirSync(screenshots,{recursive:true});
+const screenshots='artifacts/screenshots/phase-2.2-browser';fs.mkdirSync(screenshots,{recursive:true});
 const ids=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222'];
 function add(j,i){
   const mode=j?'metadata':'detailed',type=['SESSION_STARTED','USER_PROMPT','TOOL_REQUESTED','TOOL_COMPLETED','AGENT_RESPONSE'][Math.min(i,4)];

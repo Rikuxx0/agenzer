@@ -2,9 +2,9 @@
 
 Machine-readable definition: [`packages/schemas/event.schema.json`](../packages/schemas/event.schema.json).
 
-Phase 3 prediction and alert records are stored separately under the session store's `predictions/` and `alerts/` directories. They do not extend or rewrite the observation event schema. A prediction references its `session_id`, `anchor_event_id`, `anchor_observed_at`, `based_on_sequence_number`, and input event IDs/range. See [Phase 3 Prediction API and Record Specification](phase-3/Prediction-API-Specification.md).
+Prediction and alert records are stored separately under the session store's `predictions/` and `alerts/` directories. They do not extend or rewrite the observation event schema. A prediction references its `session_id`, `anchor_event_id`, `anchor_observed_at`, `based_on_sequence_number`, and input event IDs/range. See [prediction policy](prediction-quality/Policy-Correction-Report.md).
 
-Phase 0.1 extends the Phase 0.1.0 schema to 0.2.0. New fields include `native_session_id`, `occurred_at`, `correlation` (turn/tool call IDs), `source.adapter_version`, and `data_capture` classification. Existing Phase 0 fields remain compatible with the schema. Hook events carry the AgenZer session UUID plus Codex's native session ID. Unknown values stay `UNKNOWN`; inferred observations use `INFERRED`; generated alert fixtures use `MOCK`. A risk score is not an authorization decision.
+Schema 0.2.0 extends version 0.1.0. New fields include `native_session_id`, `occurred_at`, `correlation` (turn/tool call IDs), `source.adapter_version`, and `data_capture` classification. Earlier fields remain compatible with the schema. Hook events carry the AgenZer session UUID plus Codex's native session ID. Unknown values stay `UNKNOWN`; inferred observations use `INFERRED`; generated alert fixtures use `MOCK`. A risk score is not an authorization decision.
 
 When an explicit Authorization Context is supplied to `agenzer run`, the `SESSION_STARTED` payload may contain `authorization_context` metadata (`context_id`, `version`, `source`, `created_at`, `digest_sha256`). It never stores the context's prompt text. The standalone ScopeOracle runtime requires the provided context file to match this start-time snapshot.
 
