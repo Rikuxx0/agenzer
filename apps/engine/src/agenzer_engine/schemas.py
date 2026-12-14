@@ -1,3 +1,4 @@
+"""Versioned Engine request/result validation; no predictor state lives here."""
 from __future__ import annotations
 
 import json
@@ -14,6 +15,7 @@ MAX_EVENT_TYPE_CHARS = 128
 SESSION_ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", re.I)
 
 
+# --- Contract errors and bounded primitive validation ---
 class RequestValidationError(ValueError):
     def __init__(self, reason: str, message: str) -> None:
         super().__init__(message)
@@ -51,6 +53,7 @@ def _timestamp(value: Any, field: str, *, nullable: bool = True) -> str | None:
     return raw
 
 
+# --- Prediction request and result schemas ---
 def validate_prediction_request(request: Any) -> dict[str, Any]:
     if not isinstance(request, dict):
         raise RequestValidationError("invalid_input", "request must be a JSON object")

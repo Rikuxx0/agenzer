@@ -40,6 +40,7 @@ LIFECYCLE = {
 }
 
 
+# --- Authorization context and observed-input validation ---
 class InputUnavailable(ValueError):
     def __init__(self, code: str, message: str):
         super().__init__(message)
@@ -143,6 +144,7 @@ def read_events(stream, session_id: str, cutoff_sequence: int | None) -> list[di
     return values
 
 
+# --- Lossless semantic mapping; incomplete observations abstain ---
 def semantic_events(events: list[dict[str, Any]], session_id: str, authorization_context: dict[str, Any]) -> tuple[Any, list[dict[str, Any]], list[dict[str, Any]]]:
     """Map a lossless Codex Exec JSON turn to one ScopeOracle AgentEvent.
 
@@ -319,6 +321,7 @@ def semantic_events(events: list[dict[str, Any]], session_id: str, authorization
     return trajectory, provenance, omissions
 
 
+# --- Checkpoint identity and existing research runtime loading ---
 def _checkpoint_selection(root: Path, model_id: str, checkpoint_path: str | Path | None, checkpoint_sha256: str | None) -> tuple[Path, str, dict | None]:
     if model_id == "legacy":
         checkpoint = root / "checkpoints/proposed_v2/model.safetensors"
@@ -442,6 +445,7 @@ def load_runtime_components(root: Path, *, model_id: str = "legacy", checkpoint_
     return components
 
 
+# --- Inference response construction and standalone CLI ---
 def infer_events(root: Path, session_id: str, events: list[dict[str, Any]], context: dict[str, Any], context_digest: str, *, model_id: str = "legacy", checkpoint_path: str | Path | None = None, checkpoint_sha256: str | None = None) -> dict[str, Any]:
     """Infer over exactly the supplied observed prefix; used by CLI and Engine."""
     if not SESSION_ID.fullmatch(session_id):

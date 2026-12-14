@@ -11,7 +11,7 @@ const editableKeys = Object.freeze({
   inspector: new Set(['auto_open']),
   engine: new Set(['enabled', 'predictor', 'scopeoracle_model_id']),
   prediction: new Set(['enabled', 'allow_mock']),
-  controller: new Set(['enabled']),
+  controller: new Set(['enabled', 'interruption_enabled']),
   notifications: new Set(['enabled', 'allow_simulated_alerts', 'allow_scopeoracle_notifications', 'score_threshold', 'cooldown_seconds', 'notify_on_threshold_crossing', 'suppress_stale_predictions'])
 });
 
@@ -57,7 +57,7 @@ function publicSettings(config) {
     inspector: { auto_open: config.inspector.auto_open },
     engine: { enabled: config.engine.enabled, predictor: config.engine.predictor, scopeoracle_model_id: config.engine.scopeoracle_model_id },
     prediction: { enabled: config.prediction.enabled, allow_mock: config.prediction.allow_mock },
-    controller: { enabled: config.controller.enabled, enforcement_enabled: config.controller.enforcement_enabled, policy: config.controller.policy },
+    controller: { enabled: config.controller.enabled, enforcement_enabled: config.controller.enforcement_enabled, interruption_enabled: config.controller.interruption_enabled, policy: config.controller.policy },
     notifications: { ...config.notifications }
   };
 }
@@ -83,6 +83,10 @@ function mergeUpdates(current, updates) {
     next[section] = { ...existing, ...values };
   }
   return next;
+}
+
+function resolveSimpleInterruption({ selectedPredictor, requested, consent }) {
+  return selectedPredictor === 'scopeoracle' && requested === true && consent === true;
 }
 
 function mergeDefaultsPreservingUnknown(current) {
@@ -139,7 +143,7 @@ function atomicWrite(file, value) {
   }
 }
 
-function updateConfig({ file, expectedEtag, updates = null, reset = false, detailedCaptureConsent = false, validate = validateConfig }) {
+function updateConfig({ file, expectedEtag, updates = null, reset = false, detailedCaptureConsent = false, disableEnforcement = false, validate = validateConfig }) {
   ensureParentDirectory(file);
   const lock = acquireSettingsLock(file);
   try {
@@ -151,6 +155,7 @@ function updateConfig({ file, expectedEtag, updates = null, reset = false, detai
       validateUpdateShape(updates);
       if (updates.capture?.default_mode === 'detailed' && !detailedCaptureConsent) throw new SettingsError('Detailed Capture requires explicit user consent', 400);
       next = mergeUpdates(current.value, updates);
+      if (disableEnforcement) next.controller = { ...next.controller, enforcement_enabled: false };
     }
     const validated = validate(next);
     atomicWrite(file, next);
@@ -162,4 +167,4 @@ function updateConfig({ file, expectedEtag, updates = null, reset = false, detai
   }
 }
 
-module.exports = { SettingsError, fileSnapshot, publicSettings, validateUpdateShape, updateConfig, rejectUnsafeKeys, atomicWrite, mergeDefaultsPreservingUnknown };
+module.exports = { SettingsError, fileSnapshot, publicSettings, validateUpdateShape, updateConfig, rejectUnsafeKeys, atomicWrite, mergeDefaultsPreservingUnknown, resolveSimpleInterruption };

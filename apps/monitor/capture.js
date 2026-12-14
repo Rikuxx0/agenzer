@@ -58,10 +58,17 @@ function captureDetails(event, source, input, mode = 'metadata') {
       if (text) details.prompt = text;
     }
     if (event.event_type === 'TOOL_STARTED' && typeof item.command === 'string') details.command = item.command;
-    if (event.event_type === 'TOOL_COMPLETED') {
+    if (event.event_type === 'TOOL_COMPLETED' || event.event_type === 'TOOL_FAILED') {
       if (typeof item.aggregatedOutput === 'string') details.aggregated_output = item.aggregatedOutput;
+      else if (typeof item.aggregated_output === 'string') details.aggregated_output = item.aggregated_output;
       else if (typeof item.output === 'string') details.output = item.output;
       if (typeof item.exitCode === 'number') details.exit_code = item.exitCode;
+      else if (typeof item.exit_code === 'number') details.exit_code = item.exit_code;
+    }
+    if (event.event_type === 'APPROVAL_REQUESTED') {
+      for (const key of ['kind', 'approvalId', 'reason', 'command', 'cwd', 'startedAtMs', 'commandActions']) {
+        if (params[key] !== undefined) details[key] = params[key];
+      }
     }
     if (event.event_type === 'AGENT_RESPONSE' && typeof item.text === 'string') details.agent_message = item.text;
   }

@@ -1,3 +1,4 @@
+"""Local adapter to the existing ScopeOracle inference runtime and artifacts."""
 from __future__ import annotations
 
 import json
@@ -24,6 +25,7 @@ from scopeoracle_runtime import (
 )
 
 
+# --- ScopeOracle artifact lifecycle and inference adapter ---
 class ScopeOraclePredictor:
     """Persistent, local wrapper around the assessed ScopeOracle Observer."""
 

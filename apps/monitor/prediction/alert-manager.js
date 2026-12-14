@@ -6,8 +6,15 @@ const { deliverNotification } = require('../../notifications/notification-adapte
 
 function safeDeliveryDiagnostics(value) {
   if (!value || typeof value !== 'object') return null;
-  const keys = ['before_authorization_status', 'before_alert_setting', 'after_authorization_status', 'after_alert_setting', 'submitted_authorization_status', 'submitted_alert_setting'];
-  const result = Object.fromEntries(keys.filter(key => typeof value[key] === 'string').map(key => [key, value[key]]));
+  const stringKeys = [
+    'before_authorization_status', 'before_alert_setting', 'after_authorization_status', 'after_alert_setting',
+    'error_authorization_status', 'error_alert_setting',
+    'submitted_authorization_status', 'submitted_alert_setting', 'bundle_identifier', 'bundle_executable',
+    'process_bundle_identifier', 'launch_services_registered', 'error_domain'
+  ];
+  const result = Object.fromEntries(stringKeys.filter(key => typeof value[key] === 'string' && value[key].length <= 256).map(key => [key, value[key]]));
+  if (typeof value.request_authorization_granted === 'string' && ['true', 'false'].includes(value.request_authorization_granted)) result.request_authorization_granted = value.request_authorization_granted;
+  if (typeof value.error_code === 'string' && /^-?\d{1,8}$/.test(value.error_code)) result.error_code = value.error_code;
   return Object.keys(result).length ? result : null;
 }
 

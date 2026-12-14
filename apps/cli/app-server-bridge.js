@@ -1,101 +1,24 @@
 'use strict';
 
+/**
+ * Owns Codex App Server process/socket and per-connection Thread/Turn state.
+ * RPC parsing and internal request correlation are delegated to
+ * app-server-rpc-gate.js; this module owns runtime lifecycle and the
+ * AppServerRuntime interface.
+ */
 const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { Transform } = require('node:stream');
 const { spawn } = require('node:child_process');
 const { CodexAppServerAdapter } = require('../monitor/codex-app-server');
+const { ServerRequestGate, encodeClientTextFrame } = require('./app-server-rpc-gate');
 
+// --- Runtime limits and validated socket helpers ---
 const STARTUP_TIMEOUT_MS = 8000;
 const PROCESS_STOP_TIMEOUT_MS = 1500;
 
-function encodeClientTextFrame(value) {
-  const payload = Buffer.from(value), mask = crypto.randomBytes(4);
-  let header;
-  if (payload.length < 126) header = Buffer.from([0x81, 0x80 | payload.length]);
-  else if (payload.length <= 0xffff) { header = Buffer.alloc(4); header[0] = 0x81; header[1] = 0x80 | 126; header.writeUInt16BE(payload.length, 2); }
-  else { header = Buffer.alloc(10); header[0] = 0x81; header[1] = 0x80 | 127; header.writeBigUInt64BE(BigInt(payload.length), 2); }
-  const body = Buffer.from(payload);
-  for (let i = 0; i < body.length; i++) body[i] ^= mask[i & 3];
-  return Buffer.concat([header, mask, body]);
-}
-
-class ServerRequestGate extends Transform {
-  constructor({ onServerRequest = async () => null, onIntervention = async () => {}, onInterventionFailure = async () => {}, onUnsupportedFrame = () => {}, onGateFault = () => {}, onGateStatus = () => {}, sendToServer, connectionId }) {
-    super(); this.buffer = Buffer.alloc(0); this.handshake = true; this.onServerRequest = onServerRequest;
-    this.onIntervention = onIntervention; this.onInterventionFailure = onInterventionFailure; this.sendToServer = sendToServer; this.connectionId = connectionId;
-    this.passthrough = false; this.onUnsupportedFrame = onUnsupportedFrame; this.onGateFault = onGateFault; this.onGateStatus = onGateStatus; this.autoDeclinedIds = new Set();
-  }
-  _transform(chunk, encoding, callback) {
-    if (this.passthrough) { callback(null, chunk); return; }
-    this.buffer = Buffer.concat([this.buffer, chunk]);
-    this.processPending().then(output => callback(null, output), () => { this.onGateFault('server_request_gate_parse_failed'); this.passthrough = true; const output = this.buffer; this.buffer = Buffer.alloc(0); callback(null, output); });
-  }
-  async processPending() {
-    const output = [];
-    try {
-    if (this.handshake) {
-      const end = this.buffer.indexOf('\r\n\r\n');
-      if (end < 0) {
-        if (this.buffer.length && !this.waitLogged) { this.waitLogged = true; this.onGateStatus({ state: 'server_http_header_partial', bytes: this.buffer.length }); }
-        if (this.buffer.length > 16 * 1024) { this.passthrough = true; output.push(this.buffer); this.buffer = Buffer.alloc(0); }
-        return Buffer.concat(output);
-      }
-      this.onGateStatus({ state: 'server_http_header_complete', bytes: end + 4, status_line: this.buffer.subarray(0, end).toString('latin1').split('\r\n', 1)[0] });
-      output.push(this.buffer.subarray(0, end + 4)); this.buffer = this.buffer.subarray(end + 4); this.handshake = false;
-    }
-    while (this.buffer.length >= 2) {
-      const first = this.buffer[0], second = this.buffer[1]; let length = second & 0x7f, headerLength = 2;
-      if (length === 126) { if (this.buffer.length < 4) break; length = this.buffer.readUInt16BE(2); headerLength = 4; }
-      else if (length === 127) { if (this.buffer.length < 10) break; const big = this.buffer.readBigUInt64BE(2); if (big > 1024n * 1024n) { this.onUnsupportedFrame('frame_exceeds_interception_limit'); this.passthrough = true; output.push(this.buffer); this.buffer = Buffer.alloc(0); return Buffer.concat(output); } length = Number(big); headerLength = 10; }
-      if (length > 1024 * 1024) { this.onUnsupportedFrame('frame_exceeds_interception_limit'); this.passthrough = true; output.push(this.buffer); this.buffer = Buffer.alloc(0); return Buffer.concat(output); }
-      const masked = (second & 0x80) !== 0; headerLength += masked ? 4 : 0;
-      if (this.buffer.length < headerLength + length) break;
-      const frame = this.buffer.subarray(0, headerLength + length); this.buffer = this.buffer.subarray(headerLength + length);
-      if ((first & 0x0f) === 1 && !(first & 0x80)) this.onUnsupportedFrame('fragmented_server_message_not_interceptable');
-      if ((first & 0x80) && (first & 0x0f) === 1 && !masked) {
-        let message;
-        try { message = JSON.parse(frame.subarray(headerLength).toString('utf8')); } catch {}
-        if (message && message.id !== undefined && message.method === 'item/commandExecution/requestApproval') {
-          let action = null;
-          const requestKey = `${typeof message.id}:${String(message.id)}`;
-          if (this.autoDeclinedIds.has(requestKey)) this.onUnsupportedFrame('duplicate_approval_request_id');
-          else {
-            await new Promise(resolve => setImmediate(resolve));
-            try { action = await this.onServerRequest(message, { connectionId: this.connectionId }); } catch {}
-          }
-          if (action?.intervention_decision === 'decline') {
-            try { this.sendToServer(encodeClientTextFrame(JSON.stringify({ id: message.id, result: { decision: 'decline' } }))); }
-            catch {
-              this.onUnsupportedFrame('intervention_response_send_failed');
-              try { await this.onInterventionFailure(message, action, { connectionId: this.connectionId }); }
-              catch { this.onGateFault('intervention_failure_recording_failed'); }
-              output.push(frame);
-              continue;
-            }
-            this.autoDeclinedIds.add(requestKey);
-            try { await this.onIntervention(message, action, { connectionId: this.connectionId }); }
-            catch { this.onGateFault('intervention_result_recording_failed'); }
-            continue;
-          }
-        }
-      }
-      output.push(frame);
-    }
-    return Buffer.concat(output);
-    } catch {
-      this.onGateFault('server_request_gate_parse_failed');
-      this.passthrough = true;
-      if (this.buffer.length) output.push(this.buffer);
-      this.buffer = Buffer.alloc(0);
-      return Buffer.concat(output);
-    }
-  }
-  _flush(callback) { if (this.buffer.length) this.push(this.buffer); this.buffer = Buffer.alloc(0); callback(); }
-}
 
 function codexSocketLinkTarget(socketPath, { requireSocket = true } = {}) {
   const link = fs.readlinkSync(socketPath);
@@ -135,8 +58,9 @@ function waitForExit(child, milliseconds) {
   });
 }
 
+// --- App Server process and connection lifecycle ---
 class AppServerRuntime {
-  constructor({ directory, upstreamSocket, bridgeSocket, serverProcess, listener, onConnection, onMessage, onGap, onServerRequest, onIntervention, onInterventionFailure, agentVersion, captureMode, sessionId, createConnection = socketPath => net.createConnection(socketPath) }) {
+  constructor({ directory, upstreamSocket, bridgeSocket, serverProcess, listener, onConnection, onMessage, onGap, onServerRequest, onIntervention, onInterventionFailure, onTurnInterruption = () => {}, agentVersion, captureMode, sessionId, createConnection = socketPath => net.createConnection(socketPath) }) {
     this.directory = directory;
     this.upstreamSocket = upstreamSocket;
     this.bridgeSocket = bridgeSocket;
@@ -148,6 +72,7 @@ class AppServerRuntime {
     this.onServerRequest = onServerRequest;
     this.onIntervention = onIntervention;
     this.onInterventionFailure = onInterventionFailure;
+    this.onTurnInterruption = onTurnInterruption;
     this.agentVersion = agentVersion;
     this.captureMode = captureMode;
     this.sessionId = sessionId;
@@ -156,15 +81,18 @@ class AppServerRuntime {
     this.connected = false;
     this.closed = false;
     this.observationComplete = true;
+    this.turnStates = new Map();
+    this.interruptionRecords = new Map();
+    this.activeConnection = null;
   }
 
-  static async start({ executable, cwd, sessionId, agentVersion, captureMode, onEvent, onGap = () => {}, onConnection = () => {}, onServerRequest, onIntervention, onInterventionFailure }) {
+  static async start({ executable, cwd, sessionId, agentVersion, captureMode, onEvent, onGap = () => {}, onConnection = () => {}, onServerRequest, onIntervention, onInterventionFailure, onTurnInterruption }) {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'agenzer-as-'));
     fs.chmodSync(directory, 0o700);
     const upstreamSocket = path.join(directory, 'u.sock');
     const bridgeSocket = path.join(directory, 'b.sock');
     const serverProcess = spawn(executable, ['app-server', '--listen', `unix://${upstreamSocket}`], { cwd, stdio: ['ignore', 'ignore', 'inherit'], env: process.env, detached: false });
-    const runtime = new AppServerRuntime({ directory, upstreamSocket, bridgeSocket, serverProcess, listener: null, onConnection, onMessage: onEvent, onGap, onServerRequest, onIntervention, onInterventionFailure, agentVersion, captureMode, sessionId });
+    const runtime = new AppServerRuntime({ directory, upstreamSocket, bridgeSocket, serverProcess, listener: null, onConnection, onMessage: onEvent, onGap, onServerRequest, onIntervention, onInterventionFailure, onTurnInterruption, agentVersion, captureMode, sessionId });
     serverProcess.once('exit', (code, signal) => {
       if (!runtime.closed) {
         onConnection({ state: 'app_server_exited', code, signal });
@@ -216,11 +144,17 @@ class AppServerRuntime {
 
   accept(client) {
     if (this.closed || this.connected) { client.destroy(); return; }
+    // The TUI can send its upgrade request before the upstream socket connects.
+    // Keep those bytes queued until pipe() is installed, while still observing them.
+    client.pause();
     this.connected = true;
     const upstream = this.createConnection(this.upstreamSocket);
     const connectionId = crypto.randomUUID();
     this.connections.add(client); this.connections.add(upstream);
-    const adapter = new CodexAppServerAdapter({ sessionId: this.sessionId, agentVersion: this.agentVersion, captureMode: this.captureMode, connectionId }, this.onMessage, gap => { this.observationComplete = false; this.onGap(gap); });
+    const adapter = new CodexAppServerAdapter({ sessionId: this.sessionId, agentVersion: this.agentVersion, captureMode: this.captureMode, connectionId }, event => {
+      this.observeTurnEvent(event, connectionId);
+      this.onMessage(event);
+    }, gap => { this.observationComplete = false; this.onGap(gap); });
     const responseGate = new ServerRequestGate({
       connectionId,
       onUnsupportedFrame: reason => { this.observationComplete = false; this.onGap({ direction: 'server_to_client', reason }); },
@@ -229,15 +163,16 @@ class AppServerRuntime {
       onServerRequest: (request, context) => this.onServerRequest?.(request, { ...context, observationComplete: this.observationComplete }),
       onIntervention: (request, action, context) => this.onIntervention?.(request, action, context),
       onInterventionFailure: (request, action, context) => this.onInterventionFailure?.(request, action, context),
+      isRpcIdInUse: key => adapter.context.pendingClientRequests.has(key),
       sendToServer: frame => { if (upstream.destroyed) throw new Error('App Server connection is closed'); upstream.write(frame); }
     });
+    this.activeConnection = { connectionId, client, upstream, adapter, responseGate };
     this.onConnection({ state: 'connecting' });
     upstream.once('connect', () => {
       if (this.closed || client.destroyed) { upstream.destroy(); return; }
       this.onConnection({ state: 'connected', connection_id: connectionId });
       client.pipe(upstream);
-      if (typeof this.onServerRequest === 'function') upstream.pipe(responseGate).pipe(client);
-      else upstream.pipe(client);
+      upstream.pipe(responseGate).pipe(client);
     });
     client.on('data', chunk => adapter.push('client_to_server', chunk));
     upstream.on('data', chunk => {
@@ -245,10 +180,11 @@ class AppServerRuntime {
       if (adapter.server.lossReported || adapter.client.lossReported) this.observationComplete = false;
     });
     const fail = reason => {
+      responseGate.closePending(reason || 'App Server connection closed');
       if (!client.destroyed) client.destroy();
       if (!upstream.destroyed) upstream.destroy();
       this.connections.delete(client); this.connections.delete(upstream);
-      if (this.connected) { this.connected = false; if (!this.closed) this.onConnection({ state: 'disconnected', reason }); }
+      if (this.connected) { this.connected = false; this.activeConnection = null; if (!this.closed) this.onConnection({ state: 'disconnected', reason }); }
     };
     client.once('error', error => fail(error.code || 'client_socket_error'));
     upstream.once('error', error => fail(error.code || 'upstream_socket_error'));
@@ -256,8 +192,87 @@ class AppServerRuntime {
     upstream.once('close', () => fail('upstream_disconnected'));
   }
 
+  // --- Connection-local Thread and Turn state ---
+  observeTurnEvent(event, connectionId) {
+    const turnId = event.correlation?.turn_id, threadId = event.native_session_id;
+    if (event.event_type === 'USER_PROMPT' && typeof threadId === 'string' && typeof turnId === 'string') {
+      const current = this.turnStates.get(`${connectionId}\0${threadId}\0${turnId}`);
+      if (current?.state === 'RUNNING') current.invalidatedAt = event.observed_at;
+    }
+    if (typeof threadId !== 'string' || typeof turnId !== 'string' || !['TURN_STARTED', 'TURN_COMPLETED', 'TURN_INTERRUPTED', 'TURN_FAILED'].includes(event.event_type)) return;
+    const key = `${connectionId}\0${threadId}\0${turnId}`;
+    const current = this.turnStates.get(key) || { sessionId: this.sessionId, connectionId, threadId, turnId };
+    const terminal = event.event_type !== 'TURN_STARTED';
+    current.state = event.event_type === 'TURN_STARTED' ? 'RUNNING' : event.event_type === 'TURN_INTERRUPTED' ? 'INTERRUPTED' : event.event_type === 'TURN_COMPLETED' ? 'COMPLETED' : 'FAILED';
+    if (event.event_type === 'TURN_STARTED') current.userInitiated = event.metadata?.user_initiated_turn === true;
+    current.updatedAt = event.observed_at;
+    this.turnStates.set(key, current);
+    if (terminal) {
+      const request = this.interruptionRecords.get(key);
+      if (request && !['INTERRUPTED', 'ALREADY_COMPLETED'].includes(request.state)) {
+        request.state = event.event_type === 'TURN_INTERRUPTED' ? 'INTERRUPTED' : event.event_type === 'TURN_COMPLETED' ? 'ALREADY_COMPLETED' : 'INTERRUPT_FAILED';
+        request.confirmedAt = event.event_type === 'TURN_INTERRUPTED' ? event.observed_at : null;
+        request.terminalEventId = event.event_id;
+        this.onTurnInterruption(request);
+      }
+    }
+  }
+
+  getTurnState({ sessionId = this.sessionId, connectionId, threadId, turnId } = {}) {
+    if (sessionId !== this.sessionId || typeof connectionId !== 'string' || typeof threadId !== 'string' || typeof turnId !== 'string') return { state: 'UNKNOWN' };
+    return this.turnStates.get(`${connectionId}\0${threadId}\0${turnId}`) || { state: 'UNKNOWN', sessionId, connectionId, threadId, turnId };
+  }
+
+  /**
+   * Request interruption only for the exact active session, connection,
+   * Thread, and running Turn. Lifecycle events, not RPC acknowledgement,
+   * determine whether interruption actually completed.
+   */
+  requestTurnInterrupt({ sessionId = this.sessionId, connectionId, threadId, turnId, reason, predictionId = null, score = null, threshold = null, observationQuality = null, simulation = false } = {}) {
+    const now = () => new Date().toISOString();
+    if (typeof threadId !== 'string' || !threadId || typeof turnId !== 'string' || !turnId || typeof reason !== 'string' || !reason || reason.length > 128) return { state: 'UNKNOWN', sessionId, connectionId: connectionId || null, threadId: threadId || null, turnId: turnId || null };
+    if (sessionId !== this.sessionId || !this.activeConnection || connectionId !== this.activeConnection.connectionId || this.activeConnection.client.destroyed || this.activeConnection.upstream.destroyed) {
+      return { state: 'UNKNOWN', sessionId, connectionId: connectionId || null, threadId: threadId || null, turnId: turnId || null };
+    }
+    const key = `${connectionId}\0${threadId}\0${turnId}`;
+    const existing = this.interruptionRecords.get(key);
+    if (existing) return existing;
+    const turn = this.turnStates.get(key);
+    if (!turn || turn.state !== 'RUNNING') return { ...turn, state: turn?.state === 'COMPLETED' ? 'ALREADY_COMPLETED' : turn?.state || 'UNKNOWN' };
+    const record = {
+      state: 'INTERRUPT_REQUESTED', sessionId, connectionId, threadId, turnId,
+      predictionId: typeof predictionId === 'string' ? predictionId : null,
+      score: Number.isFinite(score) ? score : null, threshold: Number.isFinite(threshold) ? threshold : null,
+      reason, requestedAt: now(), rpcRequestId: null, rpcResponseAt: null, confirmedAt: null, terminalEventId: null,
+      threadClassification: turn.userInitiated === true ? 'user_task' : 'unclassified',
+      observationQuality: typeof observationQuality === 'string' ? observationQuality : null,
+      simulation: simulation === true
+    };
+    this.interruptionRecords.set(key, record);
+    this.onTurnInterruption(record);
+    let rpc;
+    try { rpc = this.activeConnection.responseGate.sendInternalRequest('turn/interrupt', { threadId, turnId }); }
+    catch (error) {
+      record.state = 'INTERRUPT_FAILED'; record.failureReason = error.message; this.onTurnInterruption(record); return record;
+    }
+    record.rpcRequestId = rpc.id;
+    // The RPC response acknowledges the request; only the matching turn event confirms interruption.
+    rpc.promise.then(() => {
+      record.rpcResponseAt = now();
+      if (record.state === 'INTERRUPT_REQUESTED') { record.state = 'INTERRUPT_ACKNOWLEDGED'; this.onTurnInterruption(record); }
+      else if (['INTERRUPTED', 'ALREADY_COMPLETED'].includes(record.state)) this.onTurnInterruption({ ...record, eventType: 'TURN_INTERRUPTION_RPC_RESPONSE' });
+    }, error => {
+      record.rpcResponseAt = now(); record.failureReason = error.message;
+      const latest = this.turnStates.get(key)?.state;
+      record.state = latest === 'COMPLETED' ? 'ALREADY_COMPLETED' : latest === 'INTERRUPTED' ? 'INTERRUPTED' : 'INTERRUPT_FAILED';
+      this.onTurnInterruption(record);
+    });
+    return record;
+  }
+
   get socketUrl() { return `unix://${this.bridgeSocket}`; }
 
+  // --- Runtime teardown ---
   async close() {
     if (this.closed) return;
     this.closed = true;
@@ -279,4 +294,5 @@ class AppServerRuntime {
   }
 }
 
+// --- Compatibility interface ---
 module.exports = { AppServerRuntime, ServerRequestGate, encodeClientTextFrame, STARTUP_TIMEOUT_MS, safeSocketUnlink, codexSocketLinkTarget };

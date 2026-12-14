@@ -1,6 +1,7 @@
 'use strict';
 const { orderEvents } = require('./trace');
-const MAX_LCS_EVENTS = 400;
+// The exact LCS table uses O(n*m) memory; bound it while covering normal sessions.
+const MAX_LCS_EVENTS = 6000;
 function signature(event) { return `${event.event_type}\0${event.payload?.tool_name || ''}`; }
 function comparable(event) {
   return {

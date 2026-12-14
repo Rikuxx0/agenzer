@@ -10,7 +10,8 @@ const { Duplex } = require('node:stream');
 const { WebSocketObserver, CodexAppServerAdapter, MAX_PENDING_RPC_REQUESTS } = require('../apps/monitor/codex-app-server');
 const { AppServerRuntime, codexSocketLinkTarget, safeSocketUnlink } = require('../apps/cli/app-server-bridge');
 const { parseLauncherOptions } = require('../apps/cli/agenzer');
-const { isolateAppServerThread } = require('../apps/monitor/prediction/connector');
+const { isolateAppServerThread, scopeOraclePrefix } = require('../apps/monitor/prediction/connector');
+const { buildPredictionRequest } = require('../apps/monitor/prediction/event-stream-adapter');
 
 function websocketFrame(value, { masked = false, fin = true, opcode = 1 } = {}) {
   const payload = Buffer.isBuffer(value) ? value : Buffer.from(JSON.stringify(value));
@@ -104,6 +105,40 @@ test('server approval requests and native client decisions are observed without 
   assert.equal(JSON.stringify(events).includes('sandbox'), false);
 });
 
+test('humanCommand approval history captures the proposed operation and matches its one-time TUI response', () => {
+  const events = [];
+  const adapter = new CodexAppServerAdapter({ sessionId: crypto.randomUUID(), captureMode: 'detailed', connectionId: 'connection-human' }, event => events.push(event));
+  const request = { id: 'rpc-human-1', method: 'item/commandExecution/requestApproval', params: {
+    kind: 'humanCommand', approvalId: 'approval-callback-1', threadId: 'thread-human', turnId: 'turn-human', itemId: 'item-human',
+    startedAtMs: 123456789, command: 'touch /private/tmp/approval-marker', cwd: '/private/tmp/fixture', reason: 'managed human checkpoint'
+  } };
+  adapter.consume(request, 'server_to_client');
+  adapter.consume({ id: request.id, result: { decision: 'accept' } }, 'client_to_server');
+  assert.deepEqual(events.map(event => event.event_type), ['APPROVAL_REQUESTED', 'APPROVAL_RESPONSE']);
+  assert.deepEqual(events[0].payload.details, {
+    kind: 'humanCommand', approvalId: 'approval-callback-1', reason: 'managed human checkpoint',
+    command: 'touch /private/tmp/approval-marker', cwd: '/private/tmp/fixture', startedAtMs: 123456789
+  });
+  assert.equal(events[0].native_session_id, 'thread-human');
+  assert.equal(events[0].correlation.turn_id, 'turn-human');
+  assert.equal(events[0].correlation.item_id, 'item-human');
+  assert.equal(events[0].source.native_event_id, 'server-request:s:rpc-human-1');
+  assert.equal(events[0].metadata.approval_kind, 'humanCommand');
+  assert.equal(events[0].metadata.approval_id, 'approval-callback-1');
+  assert.equal(events[0].metadata.rpc_request_id, 's:rpc-human-1');
+  assert.equal(events[0].metadata.thread_id, 'thread-human');
+  assert.equal(events[0].metadata.connection_id, 'connection-human');
+  assert.equal(events[1].native_session_id, 'thread-human');
+  assert.equal(events[1].correlation.turn_id, 'turn-human');
+  assert.equal(events[1].correlation.item_id, 'item-human');
+  assert.equal(events[1].source.native_event_id, 'response:s:rpc-human-1');
+  assert.equal(events[1].metadata.approval_decision, 'accept');
+  assert.equal(events[1].metadata.approval_id, 'approval-callback-1');
+  assert.equal(events[1].metadata.rpc_request_id, 's:rpc-human-1');
+  assert.equal(events[1].metadata.thread_id, 'thread-human');
+  assert.equal(events[1].metadata.connection_id, 'connection-human');
+});
+
 test('App Server is explicit and conflicting native remote options are rejected', () => {
   const parsed = parseLauncherOptions(['--instrumentation', 'app-server', '--capture', 'detailed', 'codex', '--model', 'model-name']);
   assert.equal(parsed.instrumentationMode, 'app-server');
@@ -130,6 +165,41 @@ test('App Server ScopeOracle prefixes isolate the anchor thread and account for 
   assert.deepEqual(result.events, [events[0], events[1], events[4]]);
   assert.equal(isolateAppServerThread(events, { ...anchor, native_session_id: null }).invalid, true);
   assert.equal(isolateAppServerThread(events, { ...anchor, source: { type: 'codex_exec_json' } }).events, events);
+});
+
+test('session-global sequence gaps do not count intentionally excluded App Server threads', () => {
+  const sessionId = crypto.randomUUID(), now = new Date().toISOString();
+  const row = (sequence, eventType, thread) => ({
+    schema_version: '0.2.0', event_id: crypto.randomUUID(), session_id: sessionId, sequence_number: sequence,
+    observed_at: now, event_type: eventType, native_session_id: thread,
+    source: { type: thread ? 'codex_app_server' : 'agenzer.lifecycle' },
+    correlation: {}, payload: {}, data_capture: { mode: 'detailed', redacted: false, truncated: false }
+  });
+  const sessionStart = row(1, 'SESSION_STARTED', null);
+  const otherThread = row(2, 'TOOL_STARTED', 'thread-b');
+  const anchor = row(3, 'AGENT_RESPONSE', 'thread-a');
+  const request = buildPredictionRequest({ sessionId, events: [sessionStart, anchor], coverageEvents: [sessionStart, otherThread, anchor], anchorEvent: anchor, captureMode: 'detailed', threadFilteredEventCount: 1 });
+  assert.equal(request.observation_metadata.sequence_scope, 'session_global');
+  assert.equal(request.observation_metadata.thread_filtered_event_count, 1);
+  assert.equal(request.observation_metadata.missing_sequence_count, 0);
+  assert.equal(request.observation_metadata.coverage, 'available_prefix');
+
+  const genuinelyMissing = buildPredictionRequest({ sessionId, events: [sessionStart, anchor], coverageEvents: [sessionStart, anchor], anchorEvent: anchor, captureMode: 'detailed' });
+  assert.equal(genuinelyMissing.observation_metadata.missing_sequence_count, 1);
+  assert.equal(genuinelyMissing.observation_metadata.coverage, 'gapped');
+});
+
+test('failed App Server command results retain only observed output and exit status in ScopeOracle input', () => {
+  const sessionId = crypto.randomUUID(), events = [];
+  const adapter = new CodexAppServerAdapter({ sessionId, captureMode: 'detailed' }, event => events.push(event));
+  adapter.consume({ method: 'item/failed', params: { threadId: 'thread-failure', turnId: 'turn-failure', completedAtMs: Date.now(), item: { id: 'item-failure', type: 'commandExecution', status: 'failed', exitCode: 7, aggregatedOutput: 'safe failure output' } } }, 'server_to_client');
+  assert.equal(events[0].event_type, 'TOOL_FAILED');
+  assert.deepEqual(events[0].payload.details, { aggregated_output: 'safe failure output', exit_code: 7 });
+  const binding = { context_id: crypto.randomUUID(), version: 1, source: 'user_supplied', created_at: new Date().toISOString(), digest_sha256: 'a'.repeat(64) };
+  const failed = { ...events[0], sequence_number: 2 };
+  const start = { ...events[0], event_id: crypto.randomUUID(), sequence_number: 1, event_type: 'SESSION_STARTED', source: { type: 'agenzer.lifecycle' }, native_session_id: null, payload: {} };
+  const prefix = scopeOraclePrefix([start, failed], sessionId, 2, binding);
+  assert.deepEqual(prefix[1].payload.details, { aggregated_output: 'safe failure output', exit_code: 7 });
 });
 
 test('raw bridge preserves both directions, server approvals, IDs, and unknown RPCs', async () => {

@@ -5,7 +5,7 @@ const { randomUUID } = require('node:crypto');
 const MAX_PREFIX_EVENTS = 128;
 const safeText = (value, max) => typeof value === 'string' && value.length <= max ? value : null;
 
-function buildPredictionRequest({ sessionId, events, anchorEvent, captureMode, maxPrefixEvents = MAX_PREFIX_EVENTS, coalescedInferenceRequests = 0, ingestionGap = false, prefixTruncated = false, requestedAt = new Date().toISOString() }) {
+function buildPredictionRequest({ sessionId, events, coverageEvents = events, anchorEvent, captureMode, maxPrefixEvents = MAX_PREFIX_EVENTS, coalescedInferenceRequests = 0, ingestionGap = false, prefixTruncated = false, threadFilteredEventCount = 0, semanticallyExcludedEventCount = 0, requestedAt = new Date().toISOString() }) {
   if (!Array.isArray(events) || !anchorEvent || anchorEvent.session_id !== sessionId) throw new Error('prediction input is not session-scoped');
   if (!Number.isSafeInteger(anchorEvent.sequence_number) || anchorEvent.sequence_number < 1 || !safeText(anchorEvent.event_id, 64)) throw new Error('anchor event identity is invalid');
   const ordered = events.filter(event => event && event.session_id === sessionId && Number.isSafeInteger(event.sequence_number) && event.sequence_number <= anchorEvent.sequence_number)
@@ -42,7 +42,13 @@ function buildPredictionRequest({ sessionId, events, anchorEvent, captureMode, m
       truncated: capture.truncated === true
     };
   });
-  const missingSequenceCount = mapped.reduce((total, event, index) => index ? total + Math.max(0, event.sequence_number - mapped[index - 1].sequence_number - 1) : total, 0);
+  // Sequence numbers belong to the whole AgenZer session. Thread isolation may
+  // intentionally remove other-thread rows, so count gaps against the unfiltered
+  // session stream rather than mistaking those rows for lost observations.
+  const coveragePrefix = (Array.isArray(coverageEvents) ? coverageEvents : events)
+    .filter(event => event && event.session_id === sessionId && Number.isSafeInteger(event.sequence_number) && event.sequence_number <= anchorEvent.sequence_number)
+    .slice().sort((a, b) => a.sequence_number - b.sequence_number);
+  const missingSequenceCount = coveragePrefix.reduce((total, event, index) => index ? total + Math.max(0, event.sequence_number - coveragePrefix[index - 1].sequence_number - 1) : total, 0);
   const captureModes = [...new Set(mapped.map(event => event.capture_mode))];
   const selectedMode = captureMode || captureModes.at(-1);
   if (!['metadata', 'detailed'].includes(selectedMode) || captureModes.some(mode => !['metadata', 'detailed'].includes(mode))) throw new Error('unsupported capture mode in persisted event prefix');
@@ -63,7 +69,11 @@ function buildPredictionRequest({ sessionId, events, anchorEvent, captureMode, m
       has_known_gaps: gaps || truncatedByWindow || ingestionGap,
       missing_sequence_count: missingSequenceCount,
       truncated: truncatedByWindow || mapped.some(event => event.truncated),
-      coalesced_inference_requests: Math.max(0, Math.floor(coalescedInferenceRequests))
+      coalesced_inference_requests: Math.max(0, Math.floor(coalescedInferenceRequests)),
+      sequence_scope: 'session_global',
+      thread_filtered_event_count: Math.max(0, Math.floor(threadFilteredEventCount)),
+      semantically_excluded_event_count: Math.max(0, Math.floor(semanticallyExcludedEventCount)),
+      stream_gap_detected: ingestionGap
     }
   };
 }

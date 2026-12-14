@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const DEFAULTS = Object.freeze({ config_version: '0.1.0', capture: { default_mode: 'metadata', redaction_enabled: true, raw_event_retention: false }, monitor: { session_scoped: true }, storage: { retention_days: 30 }, inspector: { host: '127.0.0.1', auto_open: true }, agents: { codex: { instrumentation: 'auto', daemon_mode: 'native' } }, engine: { enabled: false, predictor: null, request_timeout_ms: 2000, scopeoracle_timeout_ms: 30000, scopeoracle_model_id: 'legacy', queue_capacity: 64, max_prefix_events: 128 }, prediction: { enabled: false, allow_mock: false }, controller: { enabled: false, enforcement_enabled: false, policy: null }, notifications: { enabled: false, allow_simulated_alerts: false, allow_scopeoracle_notifications: false, score_threshold: 0.7, cooldown_seconds: 60, notify_on_threshold_crossing: true, suppress_stale_predictions: true } });
+const DEFAULTS = Object.freeze({ config_version: '0.1.0', capture: { default_mode: 'metadata', redaction_enabled: true, raw_event_retention: false }, monitor: { session_scoped: true }, storage: { retention_days: 30 }, inspector: { host: '127.0.0.1', auto_open: true }, agents: { codex: { instrumentation: 'auto', daemon_mode: 'native' } }, engine: { enabled: false, predictor: null, request_timeout_ms: 2000, scopeoracle_timeout_ms: 30000, scopeoracle_model_id: 'legacy', queue_capacity: 64, max_prefix_events: 128 }, prediction: { enabled: false, allow_mock: false }, controller: { enabled: false, enforcement_enabled: false, interruption_enabled: false, policy: null }, notifications: { enabled: false, allow_simulated_alerts: false, allow_scopeoracle_notifications: false, score_threshold: 0.7, cooldown_seconds: 60, notify_on_threshold_crossing: true, suppress_stale_predictions: true } });
 
 function configPath(env = process.env) { return path.resolve(env.AGENZER_CONFIG || path.join(os.homedir(), '.config', 'agenzer', 'config.json')); }
 
@@ -36,7 +36,7 @@ function validateConfig(parsed) {
   if (!Number.isInteger(result.engine.queue_capacity) || result.engine.queue_capacity < 1 || result.engine.queue_capacity > 1024) throw new Error('engine.queue_capacity must be between 1 and 1024');
   if (!Number.isInteger(result.engine.max_prefix_events) || result.engine.max_prefix_events < 1 || result.engine.max_prefix_events > 128) throw new Error('engine.max_prefix_events must be between 1 and 128');
   for (const key of ['enabled', 'allow_mock']) if (typeof result.prediction[key] !== 'boolean') throw new Error(`prediction.${key} must be boolean`);
-  if (typeof result.controller.enabled !== 'boolean' || typeof result.controller.enforcement_enabled !== 'boolean') throw new Error('controller enabled settings must be boolean');
+  if (typeof result.controller.enabled !== 'boolean' || typeof result.controller.enforcement_enabled !== 'boolean' || typeof result.controller.interruption_enabled !== 'boolean') throw new Error('controller enabled settings must be boolean');
   if (result.controller.enforcement_enabled && !result.controller.enabled) throw new Error('controller.enforcement_enabled requires controller.enabled=true');
   if (result.controller.policy !== null) {
     const p = result.controller.policy;

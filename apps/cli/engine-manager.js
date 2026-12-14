@@ -26,6 +26,12 @@ function runtimePaths(store) {
   };
 }
 
+function managedEngineStore(store, predictor, modelId = 'legacy') {
+  if (!['mock', 'scopeoracle'].includes(predictor) || !/^[a-z][a-z0-9._-]{0,63}$/.test(modelId)) throw new Error('invalid managed Engine identity');
+  const identity = predictor === 'mock' ? 'mock' : `scopeoracle:${modelId}`;
+  return path.join(path.resolve(store), `e-${crypto.createHash('sha256').update(identity).digest('hex').slice(0, 12)}`);
+}
+
 function ensurePrivateDirectory(directory) {
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
   const info = fs.lstatSync(directory);
@@ -235,7 +241,8 @@ async function engineStatus(store) {
     return { ...response.body, process_present: true };
   } catch {
     const starting = state.status === 'STARTING';
-    return { status: starting ? 'STARTING' : 'UNAVAILABLE', predictor: state.predictor || null, process_present: true, reason: starting ? 'engine_initializing' : 'process_exists_endpoint_unavailable' };
+    const loadedButUnresponsive = state.status === 'READY';
+    return { status: starting ? 'STARTING' : (loadedButUnresponsive ? 'DEGRADED' : 'UNAVAILABLE'), predictor: state.predictor || null, process_present: true, model_loaded: state.model_loaded === true, reason: starting ? 'engine_initializing' : 'process_exists_endpoint_unavailable' };
   }
 }
 
@@ -357,4 +364,4 @@ function engineDoctor(store) {
   return { platform: process.platform, python_executable: python, python_version: pythonVersion, scopeoracle_python: oracle.python, scopeoracle_root: oracle.root, runtime_directory: paths.directory, unix_socket_path_bytes: Buffer.byteLength(paths.socket), unix_socket_supported: Boolean(python && process.platform !== 'win32'), predictor_available: ['mock', 'scopeoracle'], scopeoracle_model_id: 'configured by engine.scopeoracle_model_id; legacy by default', dependencies: 'Mock: Python standard library; ScopeOracle: pinned local MLX environment and cached research artifacts', external_network: false };
 }
 
-module.exports = { runtimePaths, ensurePrivateDirectory, readPrivateJson, requestEngine, launchEngine, waitForEngine, engineStatus, stopEngine, engineDoctor, scopeOracleEnvironment, processPresent, registerEngineSessionLease, releaseEngineSessionLease, readActiveLeases };
+module.exports = { runtimePaths, managedEngineStore, ensurePrivateDirectory, readPrivateJson, requestEngine, launchEngine, waitForEngine, engineStatus, stopEngine, engineDoctor, scopeOracleEnvironment, processPresent, registerEngineSessionLease, releaseEngineSessionLease, readActiveLeases };

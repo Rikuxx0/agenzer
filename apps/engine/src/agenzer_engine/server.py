@@ -1,3 +1,9 @@
+"""Private authenticated Unix-socket server and Engine process lifecycle.
+
+This module binds the local transport to EngineService. Request validation and
+predictor behavior remain in their own modules; socket files and state records
+are limited to the private runtime directory.
+"""
 from __future__ import annotations
 
 import argparse
@@ -20,6 +26,7 @@ from .service import EngineService, utc_now
 from .schemas import MAX_REQUEST_BYTES
 
 
+# --- Bounded Unix transport and request-rate state ---
 class BoundedUnixHTTPServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     daemon_threads = True
     block_on_close = True
@@ -84,6 +91,7 @@ class TokenBucket:
             return True
 
 
+# --- Private runtime configuration and atomic state files ---
 def _write_json(path: Path, value: dict[str, Any]) -> None:
     parent = path.parent
     info = os.lstat(parent)
@@ -147,6 +155,7 @@ def _load_config(path: Path) -> dict[str, Any]:
     return value
 
 
+# --- Authenticated HTTP contract ---
 def make_handler(service: EngineService, config: dict[str, Any], limiter: TokenBucket) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -248,6 +257,7 @@ def make_handler(service: EngineService, config: dict[str, Any], limiter: TokenB
     return Handler
 
 
+# --- Predictor selection and Engine process lifecycle ---
 def run(runtime_file: str) -> int:
     config_path = Path(runtime_file).absolute()
     config = _load_config(config_path)

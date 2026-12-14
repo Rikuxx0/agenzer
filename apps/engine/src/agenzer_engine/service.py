@@ -1,3 +1,8 @@
+"""Prediction service boundary: validate, serialize inference, and shape results.
+
+The service owns bounded request-id idempotency and predictor lifecycle state.
+It does not own sockets, policy authorization, or model mathematics.
+"""
 from __future__ import annotations
 
 import hashlib
@@ -16,6 +21,7 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+# --- Predictor lifecycle, status, and request idempotency ---
 class EngineService:
     def __init__(self, predictor: Predictor | None = None, *, cache_capacity: int = 2048, predictor_config: dict[str, Any] | None = None) -> None:
         self.predictor = predictor or DeterministicMockPredictor()
@@ -72,6 +78,7 @@ class EngineService:
         return {"schema_version": "0.1.0", "models": [], "note": "No learned model is loaded; the configured predictor is a deterministic test signal."}
 
     def predict(self, raw_request: Any) -> tuple[int, dict[str, Any]]:
+        """Validate and infer once per request ID; return an HTTP status and schema result."""
         try:
             request = validate_prediction_request(raw_request)
         except RequestValidationError as error:

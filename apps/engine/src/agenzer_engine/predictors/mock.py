@@ -1,9 +1,11 @@
+"""Deterministic synthetic predictor used to exercise the Engine contract."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any
 
 
+# --- Explicitly synthetic predictor lifecycle and output ---
 class DeterministicMockPredictor:
     """A fixed test signal. It does not inspect tool names or event contents."""
 

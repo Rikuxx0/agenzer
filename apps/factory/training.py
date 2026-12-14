@@ -21,6 +21,7 @@ from .evaluation import binary_metrics, ece_score
 from .registry import install_candidate, register_legacy
 
 
+# --- Small cache/report helpers and baseline model ---
 def _write_json(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
@@ -68,6 +69,7 @@ def _apply_linear(train_examples, val_examples, test_examples):
     return metrics, test_y, test_scores
 
 
+# --- Fixed grouped-fold training, evaluation, and optional registration ---
 def run_grouped_cv(
     *, scopeoracle_root: str | Path, output_dir: str | Path,
     folds: tuple[int, ...] = (1, 2, 3, 4, 5), seed: int = 42,

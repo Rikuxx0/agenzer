@@ -17,6 +17,7 @@
     "apps/engine/src/**/*.py",
     "apps/engine/tools/scopeoracle_runtime.py",
     "apps/engine/tools/requirements-scopeoracle-mlx.txt",
+    "apps/factory/requirements-factory.txt",
     "apps/debugger/public/",
     "apps/notifications/",
     "apps/factory/*.py",

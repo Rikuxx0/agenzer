@@ -125,7 +125,15 @@ test('diff aligns by event type and tool name while comparing capture, source, s
   assert.ok(diff.entries[0].differences.includes('source'));
   assert.ok(diff.entries[0].differences.includes('capture_mode'));
   assert.equal(diff.causal_claim, false);
-  assert.equal(compareTraces(Array(401).fill(a), [b]).status, 'UNAVAILABLE');
+  const largeTrace = Array.from({ length: 401 }, (_, index) => ({
+    ...a,
+    event_id: `event-${index}`,
+    sequence_number: index + 1
+  }));
+  const largeDiff = compareTraces(largeTrace, largeTrace);
+  assert.equal(largeDiff.status, 'AVAILABLE');
+  assert.equal(largeDiff.entries.length, 401);
+  assert.equal(compareTraces(Array(3001).fill(a), [b]).status, 'UNAVAILABLE');
 });
 
 test('search is literal, case-insensitive, and filters only allowlisted dimensions', () => {

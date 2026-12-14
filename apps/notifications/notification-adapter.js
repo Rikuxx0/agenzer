@@ -1,15 +1,22 @@
 'use strict';
 
+/**
+ * Applies notification copy/policy and dispatches to the short-lived macOS
+ * UserNotifications helper when available, with the existing script fallback.
+ * It sends validated identifiers only and leaves OS authorization to macOS.
+ */
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn, spawnSync } = require('node:child_process');
 
+// --- Fixed copy, identity, and identifier contract ---
 const TITLE = 'AgenZer — 模擬予測アラート';
 const BODY = '模擬予測が通知条件に一致しました。詳細を確認してください。';
 const HELPER_NAME = 'AgenZerNotifier';
 const ALERT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+// --- Escaping and notification-kind policy ---
 function appleScriptString(value) {
   return String(value).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\\/g, '\\\\').replace(/"/g, '\\"').slice(0, 256);
 }
@@ -18,6 +25,11 @@ function xml(value) {
   return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 }
 
+function notificationKind({ interruption = false, simulation = true, experimental = false } = {}) {
+  return interruption ? 'interruption' : simulation === true ? 'mock' : experimental === true ? 'scopeoracle' : 'alert';
+}
+
+// --- Native helper bundle construction ---
 function ensurePrivateDirectory(directory) {
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
   const info = fs.lstatSync(directory);
@@ -48,6 +60,7 @@ function runSync(executable, args, { spawnProcess = spawnSync, env = process.env
   return result;
 }
 
+/** Build and ad-hoc sign the helper bundle at its stable private store path. */
 function ensureNotificationApp({ store, nodePath = process.execPath, cliPath = path.resolve(__dirname, '../cli/agenzer.js'), configPath = process.env.AGENZER_CONFIG || '', spawnProcess = spawnSync } = {}) {
   if (!store || !path.isAbsolute(path.resolve(store))) throw new Error('notification helper needs an absolute store path');
   const storePath = path.resolve(store);
@@ -98,15 +111,18 @@ function waitForExit(child, timeoutMs) {
   });
 }
 
-async function nativeNotification({ alertId, store, nodePath, cliPath, configPath, spawnProcess = spawn, syncSpawn = spawnSync, timeoutMs = 12_000 } = {}) {
+// --- Native helper request lifecycle ---
+/** Sends one sanitized notification request and waits for its bounded result record. */
+async function nativeNotification({ alertId, simulation = true, experimental = false, interruption = false, store, nodePath, cliPath, configPath, spawnProcess = spawn, syncSpawn = spawnSync, timeoutMs = 12_000 } = {}) {
   if (!ALERT_ID.test(alertId || '')) return { status: 'FAILED', reason: 'invalid_alert_id', fallback: false };
   let app;
   try { app = ensureNotificationApp({ store, nodePath, cliPath, configPath, spawnProcess: syncSpawn }); }
   catch { return { status: 'FALLBACK', reason: 'native_helper_unavailable', fallback: true }; }
 
   const requestId = crypto.randomUUID();
+  const alertKind = notificationKind({ interruption, simulation, experimental });
   const resultFile = path.join(app.requests, `${requestId}.json`);
-  const child = spawnProcess('/usr/bin/open', ['-n', app.appPath, '--args', 'send', alertId, requestId], {
+  const child = spawnProcess('/usr/bin/open', ['-n', app.appPath, '--args', 'send', alertId, requestId, alertKind], {
     shell: false, detached: false, stdio: 'ignore',
     env: { PATH: '/usr/bin:/bin', HOME: process.env.HOME || '' }
   });
@@ -121,9 +137,12 @@ async function nativeNotification({ alertId, store, nodePath, cliPath, configPat
       if (!info.isFile() || info.isSymbolicLink() || info.size > 4096) break;
       const result = JSON.parse(fs.readFileSync(resultFile, 'utf8'));
       fs.unlinkSync(resultFile);
-      const diagnostics = Object.fromEntries(Object.entries(result).filter(([key]) => key.includes('authorization_status') || key.includes('alert_setting') || key.includes('bundle_') || key.includes('process_') || key.startsWith('error_') || key === 'request_authorization_granted'));
-      if (result.status === 'UNAVAILABLE' && result.reason === 'authorization_denied') return { status: 'UNAVAILABLE', reason: 'authorization_denied', diagnostics, fallback: false };
-      if (result.status === 'FAILED' && /^user_notification_(authorization|submission)_UNErrorDomain_1$/.test(result.reason || '')) return { status: 'UNAVAILABLE', reason: 'authorization_denied', diagnostics, fallback: false };
+      const diagnostics = Object.fromEntries(Object.entries(result).filter(([key]) => key.includes('authorization_status') || key.includes('alert_setting') || key.startsWith('bundle_') || key.startsWith('process_') || key === 'launch_services_registered' || key.startsWith('error_') || key === 'request_authorization_granted'));
+      if (result.status === 'UNAVAILABLE' && ['authorization_denied', 'authorization_not_determined', 'authorization_not_granted'].includes(result.reason)) return { status: 'UNAVAILABLE', reason: result.reason, diagnostics, fallback: false };
+      if (result.status === 'FAILED' && /^user_notification_(authorization|submission)_UNErrorDomain_1$/.test(result.reason || '')) {
+        const denied = [result.before_authorization_status, result.after_authorization_status, result.error_authorization_status].includes('denied');
+        return { status: 'UNAVAILABLE', reason: denied ? 'authorization_denied' : 'authorization_not_granted', diagnostics, fallback: false };
+      }
       if (result.status === 'SUBMITTED') return { status: 'SUBMITTED', reason: null, diagnostics, fallback: false };
       return { status: result.status === 'FAILED' ? 'FAILED' : 'UNCONFIRMED', reason: result.reason || 'notification_result_unconfirmed', diagnostics, fallback: false };
     } catch (error) { if (error.code !== 'ENOENT') return { status: 'FAILED', reason: 'invalid_native_result', fallback: false }; }
@@ -132,6 +151,7 @@ async function nativeNotification({ alertId, store, nodePath, cliPath, configPat
   return { status: 'UNCONFIRMED', reason: 'native_submission_unconfirmed', fallback: false };
 }
 
+// --- Existing platform fallback and public delivery entrypoint ---
 function scriptNotification({ platform, title, body, executable, spawnProcess }) {
   if (platform !== 'darwin') return Promise.resolve({ status: 'UNAVAILABLE', reason: 'unsupported_platform' });
   const script = `display notification "${appleScriptString(body)}" with title "${appleScriptString(title)}"`;
@@ -147,17 +167,22 @@ function scriptNotification({ platform, title, body, executable, spawnProcess })
   });
 }
 
+/** Applies policy, records native/helper outcome, and uses the established fallback when needed. */
 async function deliverNotification({
-  platform = process.platform, title = TITLE, body = BODY, executable = '/usr/bin/osascript',
+  platform = process.platform, title = null, body = null, executable = '/usr/bin/osascript',
   spawnProcess = spawn, syncSpawn = spawnSync, alertId = null, store = null,
+  simulation = true, experimental = false, interruption = false,
   nodePath = process.execPath, cliPath = path.resolve(__dirname, '../cli/agenzer.js'), configPath = process.env.AGENZER_CONFIG || ''
 } = {}) {
   if (platform !== 'darwin') return { status: 'UNAVAILABLE', reason: 'unsupported_platform' };
+  const resolvedTitle = title || (interruption ? 'AgenZer — Agent Interrupted' : simulation === true ? TITLE : experimental === true ? 'AgenZer — 実験的予測警告' : 'AgenZer — 予測通知');
+  const resolvedBody = body || (interruption ? 'ScopeOracleの実験的な予測に基づき、Codexの実行中のTurnを中断しました。' : simulation === true ? BODY : experimental === true ? '実験的な予測が検証閾値に一致しました。詳細を確認してください。' : '予測通知の詳細を確認してください。');
   if (alertId && store) {
-    const native = await nativeNotification({ alertId, store, nodePath, cliPath, configPath, spawnProcess, syncSpawn });
+    const native = await nativeNotification({ alertId, simulation, experimental, interruption, store, nodePath, cliPath, configPath, spawnProcess, syncSpawn });
     if (!native.fallback) { const { fallback, ...result } = native; return result; }
   }
-  return scriptNotification({ platform, title, body, executable, spawnProcess });
+  return scriptNotification({ platform, title: resolvedTitle, body: resolvedBody, executable, spawnProcess });
 }
 
-module.exports = { TITLE, BODY, ALERT_ID, appleScriptString, makeInfoPlist, ensureNotificationApp, nativeNotification, deliverNotification };
+// --- Public adapter interface ---
+module.exports = { TITLE, BODY, ALERT_ID, appleScriptString, notificationKind, makeInfoPlist, ensureNotificationApp, nativeNotification, deliverNotification };

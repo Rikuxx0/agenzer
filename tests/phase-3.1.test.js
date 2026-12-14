@@ -10,6 +10,7 @@ const { spawnSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { indexWarningAnchors, isHeartbeat, isTraceEventVisible, isWarningNode } = require('../apps/debugger/public/risk-view.mjs');
 const { makeInfoPlist, ensureNotificationApp, nativeNotification, deliverNotification } = require('../apps/notifications/notification-adapter');
+const { safeDeliveryDiagnostics } = require('../apps/monitor/prediction/alert-manager');
 const ja = require('../apps/debugger/public/i18n/ja.mjs').default;
 const en = require('../apps/debugger/public/i18n/en.mjs').default;
 
@@ -69,8 +70,8 @@ test('graph warning styling matches only the exact anchor event node', () => {
   assert.equal(isWarningNode({ kind: 'tool_operation', event_ids: [value.events[1].event_id] }, warnings), false);
 });
 
-test('Phase 3.1 warning and deep-link labels are bilingual', () => {
-  for (const key of ['warning.mock','warning.matched','warningOnly','showMonitorEvents','warning.count','deepLink.missingEvent','deepLink.deletedAlert','prediction.warningExplanation']) {
+test('Phase 3.1 and Phase 7.3 diagnostic labels are bilingual', () => {
+  for (const key of ['warning.mock','warning.matched','warningOnly','showMonitorEvents','warning.count','deepLink.missingEvent','deepLink.deletedAlert','prediction.warningExplanation','prediction.coverageSummary','coverage.available_prefix','threadTag','notificationDiagnostics','notification.authorization.denied','notification.reason.authorization_denied','eventLabels.ENGINE_STATUS','prediction.compatibility.lossless_single_command_app_server']) {
     assert.ok(ja[key], `Japanese key ${key}`);
     assert.ok(en[key], `English key ${key}`);
   }
@@ -113,7 +114,9 @@ test('native notification payload carries only a validated alert ID and returns 
       },
       spawnProcess: (command, args, options) => {
         assert.equal(command, '/usr/bin/open');assert.equal(options.shell, false);
-        const id = args.at(-1);const child = new EventEmitter();
+        assert.deepEqual(args.slice(-3, -1), [alertId, args.at(-2)]);
+        assert.equal(args.at(-1), 'mock');
+        const id = args.at(-2);const child = new EventEmitter();
         setImmediate(() => {
           fs.writeFileSync(path.join(store, 'notifications', 'requests', `${id}.json`), JSON.stringify({ status: 'SUBMITTED' }));
           child.emit('exit', 0);
@@ -141,14 +144,27 @@ test('notification authorization denial does not invoke the osascript fallback',
       },
       spawnProcess: (command, args) => {
         if (command === '/usr/bin/osascript') scripts++;
-        const child = new EventEmitter();const id=args.at(-1);
-        setImmediate(()=>{fs.writeFileSync(path.join(store,'notifications','requests',`${id}.json`),JSON.stringify({status:'FAILED',reason:'user_notification_authorization_UNErrorDomain_1'}));child.emit('exit',0);});
+        const child = new EventEmitter();const id=args.at(-2);
+        setImmediate(()=>{fs.writeFileSync(path.join(store,'notifications','requests',`${id}.json`),JSON.stringify({status:'FAILED',reason:'user_notification_authorization_UNErrorDomain_1',before_authorization_status:'denied',error_authorization_status:'denied',error_alert_setting:'enabled',error_domain:'UNErrorDomain',error_code:'1'}));child.emit('exit',0);});
         return child;
       }
     });
-    assert.deepEqual(value,{status:'UNAVAILABLE',reason:'authorization_denied',diagnostics:{}});
+    assert.deepEqual(value,{status:'UNAVAILABLE',reason:'authorization_denied',diagnostics:{before_authorization_status:'denied',error_authorization_status:'denied',error_alert_setting:'enabled',error_domain:'UNErrorDomain',error_code:'1'}});
     assert.equal(scripts,0);
   } finally { fs.rmSync(store, { recursive: true, force: true }); }
+});
+
+test('notification diagnostic persistence keeps authorization and identity evidence without paths', () => {
+  assert.deepEqual(safeDeliveryDiagnostics({
+    before_authorization_status:'not_determined', after_authorization_status:'denied', after_alert_setting:'enabled',
+    request_authorization_granted:'false', bundle_identifier:'com.agenzer.local-notification-helper',
+    process_bundle_identifier:'com.agenzer.local-notification-helper', launch_services_registered:'false', error_authorization_status:'denied', error_alert_setting:'enabled',
+    error_domain:'UNErrorDomain', error_code:'1', bundle_path:'/private/path/should-not-persist', arbitrary:'drop'
+  }), {
+    before_authorization_status:'not_determined', after_authorization_status:'denied', after_alert_setting:'enabled',
+    bundle_identifier:'com.agenzer.local-notification-helper', process_bundle_identifier:'com.agenzer.local-notification-helper',
+    launch_services_registered:'false', error_authorization_status:'denied', error_alert_setting:'enabled', error_domain:'UNErrorDomain', request_authorization_granted:'false', error_code:'1'
+  });
 });
 
 test('CLI rejects an invalid alert ID before opening a Debugger', () => {

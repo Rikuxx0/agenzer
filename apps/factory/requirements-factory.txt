@@ -1,0 +1,8 @@
+# Factory package set for Python 3.11+, aligned with the existing ScopeOracle
+# environment's NumPy pin. Runtime/model dependencies remain in ScopeOracle's
+# own environment and are not installed by this Factory overlay.
+numpy==2.4.6
+scikit-learn==1.8.0
+scipy==1.17.1
+joblib==1.6.0
+threadpoolctl==3.8.0

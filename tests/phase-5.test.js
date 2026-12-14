@@ -163,6 +163,23 @@ test('App Server request gate returns one official decline with the original req
   assert.equal(encodeClientTextFrame(JSON.stringify({ id: rpc.id, result: { decision: 'decline' } }))[1] & 0x80, 0x80);
 });
 
+test('App Server request gate forwards humanCommand requests to the capable native TUI without synthesizing a decision', async () => {
+  const handshake = Buffer.from('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n\r\n');
+  const rpc = { id: 'human-command-rpc', method: 'item/commandExecution/requestApproval', params: {
+    kind: 'humanCommand', approvalId: uuid(), itemId, threadId, turnId, command: 'touch /private/tmp/approval-marker'
+  } };
+  let requests = 0, responses = 0;
+  const gate = new ServerRequestGate({
+    onServerRequest: async request => { requests++; assert.equal(request.params.kind, 'humanCommand'); return null; },
+    sendToServer: () => { responses++; }
+  });
+  const frame = wsFrame(rpc), forwarded = [];
+  await new Promise((resolve, reject) => Readable.from([Buffer.concat([handshake, frame])]).pipe(gate).on('data', chunk => forwarded.push(chunk)).on('end', resolve).on('error', reject));
+  assert.equal(requests, 1);
+  assert.equal(responses, 0);
+  assert.deepEqual(Buffer.concat(forwarded), Buffer.concat([handshake, frame]));
+});
+
 test('App Server request gate preserves oversized frames and disables interception on that connection', async () => {
   const handshake = Buffer.from('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n\r\n');
   const oversizedHeader = Buffer.alloc(10); oversizedHeader[0] = 0x81; oversizedHeader[1] = 127; oversizedHeader.writeBigUInt64BE(1024n * 1024n + 1n, 2);

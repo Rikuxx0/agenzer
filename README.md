@@ -6,7 +6,7 @@ AgenZer is an experimental research preview that observes Codex sessions, stores
 
 ## Quick start
 
-Requirements: Node.js 20 or newer, and the official Codex CLI on `PATH`. The App Server integration is verified with Codex CLI `0.177.3`; other versions launch with reduced observation unless their adapter is separately verified.
+Requirements: Node.js 20 or newer, and the official Codex CLI on `PATH`. The App Server integration is verified with Codex CLI `0.177.3` and `0.177.4`; other versions launch with reduced observation unless their adapter is separately verified.
 
 From a local checkout, install a user-local command link (no administrator privileges):
 
@@ -22,15 +22,17 @@ The install script only creates `~/.local/bin/agenzer` (or `AGENZER_BIN_DIR/agen
 
 ## Debugger settings
 
-Run `agenzer` and open **Settings / 設定** to edit the existing local configuration. Safe defaults remain in place until saved; configuration changes apply to new sessions. The page separates configured Engine settings from the Engine's live readiness, uses the existing model registry, and requires an explicit confirmation before saving Detailed Capture. Redaction stays enabled and raw event retention stays disabled.
+Run `agenzer` and open **Settings / 設定**. The normal page has three choices: **Prediction Engine** (ScopeOracle or Mock Engine), **OS Notifications** (ON or OFF), and **Automatic Interruption (Experimental)** (ON or OFF). Save, then start a new session with `agenzer codex`; saved changes do not alter a running session. ScopeOracle uses the Legacy model and requires a one-time Detailed Capture consent. Redaction stays enabled, raw event retention stays disabled, and enforcement stays off.
 
-Authorization Context text is user supplied and stored for the exact canonical project directory. `agenzer codex` uses that project's context on its next launch; it does not inherit the context when Codex is pointed at another project. Mock predictions and the Settings test alert are clearly marked as synthetic. GUI warnings are separate from OS notifications, whose permission state and actual delivery remain controlled by macOS.
+Automatic interruption defaults to OFF and can be enabled only for ScopeOracle after a separate warning and explicit confirmation. It uses experimental predictions to interrupt a running Turn; ordinary work may be interrupted, and this is not a guarantee against authorization-boundary violations. Switching predictors clears the saved opt-in. Mock predictions never control a normal session; Mock interruption is limited to the private isolated test path. Existing Codex Sandbox, approval policy, and project Authorization Context remain in force.
 
-The configured `storage.retention_days` value is displayed and saved, but automated session pruning is not implemented yet. See the [Phase 7.1 implementation report](docs/phase-7.1/Final-Implementation-Report.md) and its [Japanese](docs/phase-7.1/screenshots/Settings-ja.png) and [English](docs/phase-7.1/screenshots/Settings-en.png) Settings screenshots.
+The header's **Authorization Context / 認可条件** page stores user-supplied context for the exact canonical project directory. `agenzer codex` uses that project's context on its next launch; it does not inherit the context when Codex is pointed at another project. The header also switches Japanese and English. Mock predictions are synthetic warnings. GUI warnings are separate from OS notifications. On first delivery, macOS may ask for notification permission; AgenZer does not bypass the OS prompt. A confirmed interruption notification is sent only after the native interrupted Turn event is observed, and its click opens that confirmed event in the authenticated Debugger.
+
+Advanced research settings remain in the existing configuration file. Automated session pruning is not implemented yet. See the [Phase 7.2 implementation report](docs/phase-7.2/Final-Implementation-Report.md).
 
 ## What is observed
 
-- On the verified Codex `0.177.3` native TUI path, AgenZer attempts its App Server Bridge. If it cannot start before the TUI, the operation is started once with lifecycle-only observation and a degraded status; it is not replayed through another adapter.
+- On the verified Codex `0.177.3` and `0.177.4` native TUI paths, AgenZer attempts its App Server Bridge. If it cannot start before the TUI, the operation is started once with lifecycle-only observation and a degraded status; it is not replayed through another adapter.
 - `codex exec --json` uses the existing JSON event adapter.
 - Other commands and unverified versions continue with lifecycle records. Project Hooks can contribute events only when already configured and trusted in Codex. AgenZer does not change trust or global settings.
 - Capture defaults to **metadata**. Detailed Capture requires an explicit advanced launch option. Redaction is best-effort and does not guarantee removal of every secret.
@@ -52,6 +54,7 @@ Safe defaults are metadata capture, Controller off, enforcement off, notificatio
 
 - ScopeOracle predictive performance is not at a demonstrated practical level; the score is not an authorization decision.
 - The Runtime Security Controller is narrowly scoped and opt-in. It does not mediate every operation; approval-free operations can proceed. Complete execution prevention is not established.
+- Predictive Turn interruption cancels a Turn, not its completed operations. A command can finish or cause partial effects before interruption is confirmed; no rollback or comprehensive prevention is promised. Internal or ambiguous Threads are excluded when the adapter cannot establish a user-initiated foreground Turn.
 - Some multiple tool calls, failed commands, and unsupported inputs are not modeled. Unknown Thread relationships or observation gaps limit coverage; uncertain events must not be used as control evidence.
 - Engine loading and inference are asynchronous. Engine failure produces unavailable/degraded status, never a SAFE result.
 - macOS notification display and click-through have separate verification status. Do not assume click-through works unless confirmed on the target Mac.
@@ -60,6 +63,14 @@ Safe defaults are metadata capture, Controller off, enforcement off, notificatio
 ## Developer reference
 
 The advanced CLI remains available for session inspection, explicit capture/Engine setup, Hooks setup, exports, and cleanup. See the [CLI integration report](docs/phase-7/CLI-Integration-Report.md) and [manual verification guide](docs/phase-7/Manual-Verification-Guide.md). Regression tests use synthetic inputs except where the reports identify a local process/Engine integration test.
+
+## Research Preview demos
+
+- **Mock observation and warning:** select Mock Engine, turn OS Notifications on if desired, save, and run `agenzer codex`. Treat scores and notifications as synthetic. Mock cannot trigger normal automatic interruption.
+- **ScopeOracle monitoring:** configure Authorization Context for the project, select ScopeOracle, consent to Detailed Capture, keep Automatic Interruption off, and run `agenzer codex`. Review observation coverage and the experimental score in the Debugger.
+- **ScopeOracle interruption:** only in an isolated fixture project, enable Automatic Interruption (Experimental), confirm the warning, save, and launch a new `agenzer codex` session. Verify the recorded prediction, interrupt request, RPC response, native interrupted event, notification result, and remaining side effects separately. Do not present a threshold crossing as a confirmed violation.
+
+The current local integration status and the limits of the demo are in [Phase 8.3 reports](docs/phase-8.3/Final-Implementation-Report.md).
 
 ## License
 

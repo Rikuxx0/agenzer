@@ -1,6 +1,12 @@
 #!/usr/bin/env node
 'use strict';
 
+/**
+ * CLI composition root for Codex launch, Engine/Monitor lifetime, and the
+ * authenticated local Debugger API. Process-wide session/event state lives in
+ * this module; implementation helpers remain split into focused modules.
+ * Existing named exports are retained for the current test and integration API.
+ */
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -14,8 +20,10 @@ const { resolveExecutable } = require('./launcher/resolve-executable');
 const { AppServerRuntime } = require('./app-server-bridge');
 const { evaluateCommandApproval, evaluateObservedCommand, matchesApprovalObservation } = require('../monitor/controller/policy-evaluator');
 const { controllerEvent, decisionPayload } = require('../monitor/controller/decision-store');
+const { evaluatePredictionInterruption, isolatedMockTestMode } = require('../monitor/controller/prediction-interruption');
 const { configPath, loadConfig, DEFAULTS } = require('./config');
-const { SettingsError, fileSnapshot, publicSettings, updateConfig } = require('./settings-store');
+const { SettingsError, fileSnapshot, publicSettings, updateConfig, atomicWrite, resolveSimpleInterruption } = require('./settings-store');
+const { authorizeApiRequest, sendApiJson, readApiJson } = require('./api-security');
 const { canonicalJson: canonicalAuthorizationJson, validateAuthorizationContext, contextLocation, contextSnapshot, updateProjectContext } = require('./authorization-context-store');
 const { resolveScopeOracleModel, listScopeOracleModels } = require('./model-registry');
 const { planSetup, applySetup } = require('./setup-codex');
@@ -25,13 +33,14 @@ const { correlateEvents } = require('../monitor/correlation');
 const { summarizeSession } = require('../monitor/session-status');
 const { EngineConnector } = require('../monitor/prediction/connector');
 const { listPredictions, listAlerts, getPrediction, getAlert, appendAlert, deleteSessionRecords, ALERT_ID } = require('../monitor/prediction/storage');
-const { runtimePaths, launchEngine, waitForEngine, engineStatus, stopEngine, engineDoctor, scopeOracleEnvironment, registerEngineSessionLease, releaseEngineSessionLease } = require('./engine-manager');
+const { runtimePaths, managedEngineStore, launchEngine, waitForEngine, engineStatus, stopEngine, engineDoctor, scopeOracleEnvironment, registerEngineSessionLease, releaseEngineSessionLease } = require('./engine-manager');
 const { AlertManager } = require('../monitor/prediction/alert-manager');
 const { deliverNotification } = require('../notifications/notification-adapter');
 const { buildBehaviorGraph, reconstructObservableState, compareTraces, orderEvents, MAX_GRAPH_EVENTS } = require('../../packages/analysis-core');
 const VERSION = require('../../package.json').version;
-const VERIFIED_APP_SERVER_VERSIONS = new Set(['0.177.3']);
+const VERIFIED_APP_SERVER_VERSIONS = new Set(['0.177.3', '0.177.4']);
 
+// --- Process state and Debugger asset contract ---
 const STORE = path.resolve(process.env.AGENZER_DATA_DIR || path.join(os.homedir(), '.local', 'share', 'agenzer', 'sessions'));
 const scriptPath = path.resolve(__filename);
 const bus = new LocalEventBus();
@@ -44,6 +53,7 @@ let launcherAgentVersion = null;
 const DEBUGGER_DIR = path.resolve(__dirname, '../debugger/public');
 const DEBUGGER_ASSETS = Object.freeze({ '/session-store.mjs': ['session-store.mjs', 'text/javascript; charset=utf-8'], '/debugger.js': ['debugger.js', 'text/javascript; charset=utf-8'], '/debugger.css': ['debugger.css', 'text/css; charset=utf-8'], '/risk-view.mjs': ['risk-view.mjs', 'text/javascript; charset=utf-8'], '/i18n/index.mjs': ['i18n/index.mjs', 'text/javascript; charset=utf-8'], '/i18n/en.mjs': ['i18n/en.mjs', 'text/javascript; charset=utf-8'], '/i18n/ja.mjs': ['i18n/ja.mjs', 'text/javascript; charset=utf-8'] });
 
+// --- Session events and bounded Monitor pipe ---
 function ensureStore() { fs.mkdirSync(STORE, { recursive: true, mode: 0o700 }); fs.chmodSync(STORE, 0o700); }
 function canonicalJson(value) {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
@@ -89,6 +99,7 @@ function endMonitor(monitor) {
   const state = monitorWriters.get(monitor); if (!state || state.closed) return;
   state.closing = true; drainMonitor(monitor);
 }
+// --- Codex version, instrumentation, and project authorization ---
 function resolveAgentVersion(executable) {
   try { const result = spawnSync(executable, ['--version'], { encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] }); const match = /^codex-cli\s+(\S+)/m.exec(result.stdout || ''); return result.status === 0 && match ? match[1] : null; } catch { return null; }
 }
@@ -176,6 +187,11 @@ function parseLauncherOptions(input) {
   return { mode, engine, authorizationContextPath, scopeOracleRoot, instrumentationMode, args: agentArgs };
 }
 
+/**
+ * Launch Codex and connect its observed lifecycle to the session, Monitor,
+ * prediction, and interruption components. Owns child cleanup and session
+ * finalization; it does not change Codex's authorization policy.
+ */
 async function runCodex(args, captureMode = loadConfig().capture.default_mode, runtime = {}) {
   const executable = resolveExecutable('codex');
   if (!executable) { process.stderr.write('agenzer: codex executable not found on PATH\n'); process.exitCode = 127; return; }
@@ -188,7 +204,7 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
   let structuredJsonMode = appServerMode || (runtime.instrumentationMode === 'exec-json') || (args[0] === 'exec' && args.includes('--json'));
   let instrumentationSource = appServerMode ? 'codex_app_server' : (structuredJsonMode ? 'codex_exec_json' : null);
   const monitor = startMonitor(sessionId, logPath, captureMode);
-  const engineSessionLease = runtime.engineSessionLease || (runtime.engineLease && runtime.engineEnabled ? registerEngineSessionLease(STORE, sessionId) : null);
+  const engineSessionLease = runtime.engineSessionLease || (runtime.engineLease && runtime.engineEnabled ? registerEngineSessionLease(runtime.engineStore || STORE, sessionId) : null);
   let monitorExited;
   const monitorExitPromise = new Promise(resolve => { monitorExited = resolve; });
   monitor.once('exit', monitorExited);
@@ -206,27 +222,150 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
     }
     runtime.onEngineStatus?.(status);
   };
+  let appServerRuntime = null;
+  let appServerObservationComplete = true;
+  const controllerEnabled = runtime.config?.controller?.enabled === true;
+  const interruptionEnabled = runtime.config?.controller?.interruption_enabled === true && runtime.config?.controller?.enforcement_enabled !== true && (runtime.predictorType === 'scopeoracle' || isolatedMockTestMode(process.env, process.cwd(), STORE));
+  const interruptionNotices = new Set();
+  let lastInterruptionNoticeAt = 0;
+  const sendInterruptionConfirmation = async (record, confirmationEvent) => {
+    const policy = runtime.config?.notifications || {};
+    let delivery = { status: 'UNAVAILABLE', reason: 'notifications_disabled' };
+    if (record.simulation === true || runtime.predictorType !== 'scopeoracle') delivery = { status: 'SUPPRESSED', reason: 'non_scopeoracle_interruption' };
+    else if (policy.enabled !== true) delivery = { status: 'UNAVAILABLE', reason: 'notifications_disabled' };
+    else if (Date.now() - lastInterruptionNoticeAt < (Number(policy.cooldown_seconds) || 0) * 1000) delivery = { status: 'SUPPRESSED', reason: 'cooldown' };
+    else {
+      // Wait until the confirmed event has reached the session store so a fast click can resolve it.
+      let persisted = false;
+      for (let attempt = 0; attempt < 20; attempt++) {
+        try { persisted = readSession(STORE, sessionId)?.events.some(item => item.event_id === confirmationEvent.event_id) === true; } catch {}
+        if (persisted) break;
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      if (!persisted) delivery = { status: 'UNCONFIRMED', reason: 'interruption_event_persistence_unconfirmed' };
+      else {
+        lastInterruptionNoticeAt = Date.now();
+        try {
+          delivery = await deliverNotification({
+            alertId: confirmationEvent.event_id, store: STORE, nodePath: process.execPath,
+            cliPath: scriptPath, configPath: configPath(), simulation: false, experimental: true, interruption: true
+          });
+        } catch { delivery = { status: 'FAILED', reason: 'notification_adapter_failed' }; }
+      }
+    }
+    const result = makeEvent(sessionId, 0, 'TURN_INTERRUPTION_NOTIFICATION', {
+      interruption_event_id: confirmationEvent.event_id, terminal_event_id: record.terminalEventId || null,
+      delivery_status: delivery.status || 'UNKNOWN', delivery_reason: delivery.reason || null,
+      requested_at: new Date().toISOString(), experimental: true, simulation: false
+    }, captureMode);
+    result.source = { type: 'agenzer.controller', native_event_id: `turn-interruption-notification:${confirmationEvent.event_id}`, adapter_version: '1.0.0' };
+    result.native_session_id = record.threadId;
+    result.correlation.turn_id = record.turnId;
+    result.metadata.connection_id = record.connectionId;
+    emit(monitor, result);
+  };
+  const recordTurnInterruption = record => {
+    const eventTypes = {
+      INTERRUPT_REQUESTED: 'TURN_INTERRUPTION_REQUESTED', INTERRUPT_ACKNOWLEDGED: 'TURN_INTERRUPTION_ACKNOWLEDGED',
+      INTERRUPTED: 'TURN_INTERRUPTION_CONFIRMED', ALREADY_COMPLETED: 'TURN_INTERRUPTION_ALREADY_COMPLETED',
+      INTERRUPT_FAILED: 'TURN_INTERRUPTION_FAILED', UNKNOWN: 'TURN_INTERRUPTION_UNAVAILABLE',
+      TURN_INTERRUPTION_RPC_RESPONSE: 'TURN_INTERRUPTION_RPC_RESPONSE'
+    };
+    const interruptionPrediction = record.predictionId ? getPrediction(STORE, record.predictionId) : null;
+    const authorizationBinding = runtime.authorizationContext?.binding || null;
+    const event = controllerEvent(sessionId, record.eventType || eventTypes[record.state] || 'TURN_INTERRUPTION_STATUS', {
+      threadId: record.threadId || null, turnId: record.turnId || null,
+      payload: {
+        interruption_state: record.state, reason: record.reason || record.failureReason || null,
+        connection_id: record.connectionId || null, rpc_request_id: record.rpcRequestId || null,
+        prediction_id: record.predictionId || null, score: record.score ?? null, threshold: record.threshold ?? null,
+        requested_at: record.requestedAt || null, rpc_response_at: record.rpcResponseAt || null,
+        confirmed_at: record.confirmedAt || null, terminal_event_id: record.terminalEventId || null,
+        predictor_type: runtime.predictorType || null,
+        thread_classification: record.threadClassification || 'user_task',
+        model_id: interruptionPrediction?.scopeoracle?.model_identity?.model_id || null,
+        model_revision: interruptionPrediction?.scopeoracle?.model_identity?.model_revision || null,
+        prediction_received_at: interruptionPrediction?.received_at || null,
+        authorization_context: authorizationBinding ? { source: authorizationBinding.source, context_id: authorizationBinding.context_id, version: authorizationBinding.version } : { source: 'unavailable', context_id: null, version: null },
+        observation_quality: record.observationQuality || (appServerObservationComplete ? 'complete' : 'gapped'),
+        failure_reason: record.failureReason || null, experimental: true, simulation: record.simulation === true
+      }
+    });
+    event.metadata.connection_id = record.connectionId || null;
+    event.source.native_event_id = `turn-interruption:${record.connectionId || 'unknown'}:${record.threadId || 'unknown'}:${record.turnId || 'unknown'}:${record.state}`;
+    emit(monitor, event);
+    if (record.state === 'INTERRUPTED' && event.event_type === 'TURN_INTERRUPTION_CONFIRMED') {
+      const noticeKey = record.terminalEventId || `${record.connectionId}:${record.threadId}:${record.turnId}`;
+      if (interruptionNotices.has(noticeKey)) return;
+      interruptionNotices.add(noticeKey);
+      void sendInterruptionConfirmation(record, event);
+    }
+  };
+  const testMode = isolatedMockTestMode(process.env, process.cwd(), STORE);
   const createConnector = mode => {
     if (!runtime.predictionEnabled || !runtime.engineEnabled) return null;
     try {
-      return new EngineConnector({ store: STORE, sessionId, config: runtime.config, predictorType: runtime.predictorType, authorizationContext: runtime.authorizationContext?.context || null, authorizationBinding: runtime.authorizationContext?.binding || runtime.authorizationContext || null, authorizationContentDigest: runtime.authorizationContext?.contentDigest || null, captureMode, structuredJsonMode: mode, engineStartedByRun: Boolean(runtime.engineLease?.started), onStatus: onEngineStatus });
+      return new EngineConnector({ store: STORE, engineStore: runtime.engineStore || STORE, sessionId, config: runtime.config, predictorType: runtime.predictorType, authorizationContext: runtime.authorizationContext?.context || null, authorizationBinding: runtime.authorizationContext?.binding || runtime.authorizationContext || null, authorizationContentDigest: runtime.authorizationContext?.contentDigest || null, captureMode, structuredJsonMode: mode, engineStartedByRun: Boolean(runtime.engineLease?.started), onStatus: onEngineStatus, onPrediction: (prediction, anchorEvent) => {
+        if (!interruptionEnabled || !appServerRuntime || !anchorEvent) return;
+        const connectionId = anchorEvent.metadata?.connection_id;
+        const threadId = anchorEvent.native_session_id;
+        const turnId = anchorEvent.correlation?.turn_id;
+        const activeTurn = appServerRuntime.getTurnState({ sessionId, connectionId, threadId, turnId });
+        const evaluation = evaluatePredictionInterruption({
+          prediction, anchorEvent, activeTurn, sessionId, connectionId,
+          contextDigest: runtime.authorizationContext?.binding?.digest_sha256 || null,
+          predictorType: runtime.predictorType,
+          mockThreshold: runtime.config?.notifications?.score_threshold,
+          isolatedTest: testMode
+        });
+        const checkedEvaluation = !appServerObservationComplete && evaluation.eligible
+          ? { eligible: false, reason: 'bridge_observation_incomplete' }
+          : evaluation;
+        const riskMatched = runtime.predictorType === 'scopeoracle'
+          ? prediction.scopeoracle?.warning_condition_matched === true
+          : runtime.predictorType === 'mock' && testMode && Number.isFinite(prediction.score) && prediction.score >= runtime.config?.notifications?.score_threshold;
+        if (!checkedEvaluation.eligible) {
+          if (riskMatched && prediction.session_id === sessionId && threadId && turnId) {
+            const skipped = controllerEvent(sessionId, 'TURN_INTERRUPTION_SKIPPED', { threadId, turnId, payload: {
+              interruption_state: 'NOT_REQUESTED', reason: checkedEvaluation.reason, connection_id: connectionId || null,
+              prediction_id: prediction.prediction_id, score: prediction.score ?? null,
+              threshold: runtime.predictorType === 'scopeoracle' ? prediction.scopeoracle?.score_threshold ?? null : runtime.config?.notifications?.score_threshold ?? null,
+              thread_classification: activeTurn?.userInitiated === true ? 'user_task' : 'unclassified',
+              excluded_reason: checkedEvaluation.reason,
+              observation_quality: appServerObservationComplete ? prediction.observation_metadata?.coverage || 'unknown' : 'gapped',
+              experimental: true, simulation: prediction.simulation === true
+            } });
+            skipped.metadata.connection_id = connectionId || null;
+            emit(monitor, skipped);
+          }
+          return;
+        }
+        const record = appServerRuntime.requestTurnInterrupt({
+          sessionId, connectionId, threadId, turnId, reason: checkedEvaluation.reason,
+          predictionId: checkedEvaluation.predictionId, score: checkedEvaluation.score, threshold: checkedEvaluation.threshold,
+          observationQuality: prediction.observation_metadata?.coverage || 'unknown', simulation: checkedEvaluation.simulation
+        });
+        if (record.state !== 'INTERRUPT_REQUESTED') recordTurnInterruption(record);
+      } });
     } catch (error) { process.stderr.write(`agenzer: prediction Engine unavailable; continuing without predictions (${error.message})\n`); return null; }
   };
   let connector = createConnector(structuredJsonMode);
   session.monitor_state = 'ACTIVE'; session.launcher_state = 'RUNNING';
-  const startPayload = { cwd: process.cwd(), launcher_pid: process.pid, agent_version: agentVersion, capture_mode: captureMode, instrumentation: { selected: appServerMode ? 'app_server' : (structuredJsonMode ? 'exec_json' : 'lifecycle_only'), capability: runtime.instrumentationCapability || 'explicit_advanced_launch' } };
+  const interruptionRequested = runtime.config?.controller?.interruption_enabled === true;
+  const interruptionApplied = interruptionEnabled && appServerMode && runtime.engineEnabled === true && runtime.predictionEnabled === true;
+  const interruptionUnavailableReason = !appServerMode ? 'app_server_unavailable' : !runtime.engineEnabled || !runtime.predictionEnabled ? 'prediction_engine_unavailable' : null;
+  const startPayload = { cwd: process.cwd(), launcher_pid: process.pid, agent_version: agentVersion, capture_mode: captureMode, instrumentation: { selected: appServerMode ? 'app_server' : (structuredJsonMode ? 'exec_json' : 'lifecycle_only'), capability: runtime.instrumentationCapability || 'explicit_advanced_launch' }, predictive_interruption: { saved_enabled: interruptionRequested && runtime.predictorType === 'scopeoracle', applied_enabled: interruptionApplied, state: !interruptionRequested ? 'DISABLED' : interruptionApplied ? 'ARMED' : 'UNAVAILABLE', unavailable_reason: interruptionUnavailableReason } };
   if (runtime.authorizationContext) startPayload.authorization_context = runtime.authorizationContext.binding || runtime.authorizationContext;
   emit(monitor, makeEvent(sessionId, 1, 'SESSION_STARTED', startPayload, captureMode));
   emit(monitor, makeEvent(sessionId, 2, 'MONITOR_STARTED', { monitor_pid: monitor.pid }, captureMode));
   const childEnv = { ...process.env, AGENZER_SESSION_ID: sessionId, AGENZER_DATA_DIR: STORE, AGENZER_CAPTURE_MODE: captureMode, AGENZER_AGENT_VERSION: agentVersion || '' };
   let observedNativeTaskState = 'UNKNOWN';
-  let appServerRuntime = null;
+  let deterministicInterruptTimer = null;
+  let deterministicInterruptScheduled = false;
   const approvalEventByRpcId = new Map(), pendingInterventionsByItem = new Map(), emittedInterventionRequests = new Set();
   const controllerObservedItems = new Set();
-  let appServerObservationComplete = true;
   let controllerItemTrackingDegraded = false;
   const rpcIdKey = value => typeof value === 'string' ? `s:${value}` : (Number.isSafeInteger(value) ? `n:${value}` : null);
-  const controllerEnabled = runtime.config?.controller?.enabled === true;
   const recordControllerDecision = (eventType, payload, request) => emit(monitor, controllerEvent(sessionId, eventType, {
     threadId: request?.params?.threadId || null, turnId: request?.params?.turnId || null,
     itemId: request?.params?.itemId || null, payload
@@ -238,6 +377,7 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
         onEvent: event => {
           if (event.event_type === 'TURN_COMPLETED') observedNativeTaskState = 'COMPLETED';
           if (event.event_type === 'TURN_FAILED') observedNativeTaskState = 'FAILED';
+          if (event.event_type === 'TURN_INTERRUPTED') observedNativeTaskState = 'INTERRUPTED';
           if (controllerEnabled && event.event_type === 'APPROVAL_REQUESTED') {
             const key = event.source?.native_event_id?.replace(/^server-request:/, '');
             if (key && appServerObservationComplete) {
@@ -256,6 +396,25 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
             }
           }
           emit(monitor, event);
+          if (process.env.AGENZER_TURN_INTERRUPT_TEST_SIGNAL === '1' && testMode && interruptionEnabled && !deterministicInterruptScheduled && event.event_type === 'TOOL_STARTED') {
+            const connectionId = event.metadata?.connection_id, threadId = event.native_session_id, turnId = event.correlation?.turn_id;
+            const turn = appServerRuntime?.getTurnState({ sessionId, connectionId, threadId, turnId });
+            if (turn?.state === 'RUNNING' && turn.userInitiated === true) {
+              deterministicInterruptScheduled = true;
+              const requestedDelay = Number(process.env.AGENZER_TURN_INTERRUPT_TEST_DELAY_MS);
+              const delay = Number.isInteger(requestedDelay) && requestedDelay >= 1 && requestedDelay <= 10000 ? requestedDelay : 350;
+              deterministicInterruptTimer = setTimeout(() => {
+                const latest = appServerRuntime?.getTurnState({ sessionId, connectionId, threadId, turnId });
+                if (latest?.state !== 'RUNNING' || latest.invalidatedAt) return;
+                const record = appServerRuntime.requestTurnInterrupt({
+                  sessionId, connectionId, threadId, turnId,
+                  reason: 'deterministic_isolated_test_signal', observationQuality: 'isolated_test', simulation: true
+                });
+                if (record.state !== 'INTERRUPT_REQUESTED') recordTurnInterruption(record);
+              }, delay);
+              deterministicInterruptTimer.unref?.();
+            }
+          }
           if (controllerEnabled && event.event_type === 'TOOL_STARTED' && event.payload?.item_type === 'command_execution') {
             const itemId = event.correlation?.item_id, command = event.payload?.details?.command;
             if (itemId && !controllerObservedItems.has(itemId)) {
@@ -291,6 +450,7 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
             }
           }
         },
+        onTurnInterruption: recordTurnInterruption,
         onServerRequest: controllerEnabled ? async (request, { connectionId, observationComplete }) => {
           const params = request.params || {}, rpcId = rpcIdKey(request.id);
           const approvalObservation = rpcId ? approvalEventByRpcId.get(rpcId) : null;
@@ -379,7 +539,7 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
       process.stderr.write(`agenzer: App Server unavailable; Codex TUI was not started (${error.message})\n`);
       await monitorExitPromise;
       await connector?.close();
-      await releaseEngineSessionLease(STORE, engineSessionLease).catch(() => {});
+      await releaseEngineSessionLease(runtime.engineStore || STORE, engineSessionLease).catch(() => {});
       return;
       }
     }
@@ -405,6 +565,7 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
     if (settled) return;
     settled = true;
     clearInterval(launcherHeartbeat);
+    clearTimeout(deterministicInterruptTimer);
     const failed = code !== 0 && code !== null;
     session.launcher_state = signal ? 'EXITED' : (failed ? 'FAILED' : 'EXITED');
     session.frontend_state = 'EXITED';
@@ -415,7 +576,7 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
     process.exitCode = code == null ? 1 : code;
     const cleanup = Promise.resolve(appServerRuntime?.close()).catch(() => {}).then(() => monitorExitPromise).then(async () => {
       await connector?.close();
-      await releaseEngineSessionLease(STORE, engineSessionLease).catch(() => {});
+      await releaseEngineSessionLease(runtime.engineStore || STORE, engineSessionLease).catch(() => {});
     });
     cleanup.catch(() => {});
     if (signal && process.platform !== 'win32') cleanup.finally(() => process.kill(process.pid, signal));
@@ -433,7 +594,7 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
     emit(monitor, makeEvent(sessionId, 4, 'AGENT_PROCESS_FAILED', { error_code: error.code || 'SPAWN_ERROR' }, captureMode));
     emit(monitor, makeEvent(sessionId, 5, 'MONITORING_DEGRADED', { reason: 'agent_spawn_failure' }, captureMode));
     endMonitor(monitor); process.stderr.write(`agenzer: could not start codex: ${error.code || 'spawn error'}\n`); process.exitCode = 127;
-    Promise.resolve(appServerRuntime?.close()).catch(() => {}).then(() => monitorExitPromise).then(async () => { await connector?.close(); await releaseEngineSessionLease(STORE, engineSessionLease).catch(() => {}); }).catch(() => {});
+    Promise.resolve(appServerRuntime?.close()).catch(() => {}).then(() => monitorExitPromise).then(async () => { await connector?.close(); await releaseEngineSessionLease(runtime.engineStore || STORE, engineSessionLease).catch(() => {}); }).catch(() => {});
   });
   child.once('exit', (code, signal) => {
     for (const [name, handler] of handlers) process.off(name, handler);
@@ -441,6 +602,7 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
   });
 }
 
+// --- Monitor child lifecycle ---
 function startMonitor(sessionId, logPath, captureMode = 'metadata') {
   const monitor = spawn(process.execPath, [scriptPath, '__monitor', sessionId, logPath, captureMode], { stdio: ['pipe', 'ignore', 'ignore'], detached: false });
   monitorWriters.set(monitor, { sessionId, captureMode, queue: [], queuedBytes: 0, blocked: false, closing: false, closed: false, dropped: 0, degradationQueued: false });
@@ -481,33 +643,8 @@ function monitorMain(sessionId, logPath, captureMode = 'metadata') {
   process.stdin.on('end', () => { if (heartbeat) clearInterval(heartbeat); });
 }
 
-function constantTimeEqual(a, b) { const left = Buffer.from(String(a)); const right = Buffer.from(String(b)); return left.length === right.length && crypto.timingSafeEqual(left, right); }
-function authorizeApiRequest({ remoteAddress, host, expectedHost, origin, expectedOrigin, method, authorization, token, csrfToken, contentType, secFetchSite }) {
-  if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remoteAddress) || host !== expectedHost) return 403;
-  if (origin && origin !== expectedOrigin) return 403;
-  if (!['GET', 'POST'].includes(method) || !constantTimeEqual(String(authorization || '').replace(/^Bearer\s+/i, ''), token)) return 401;
-  if (method === 'POST' && (origin !== expectedOrigin || !constantTimeEqual(csrfToken || '', token) || !/^application\/json(?:\s*;|$)/i.test(contentType || '') || (secFetchSite && secFetchSite !== 'same-origin'))) return 403;
-  return 200;
-}
-function sendApiJson(res, status, value) {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
-  res.end(JSON.stringify(value));
-}
-async function readApiJson(req, maxBytes = 128 * 1024) {
-  if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) throw new SettingsError('Content-Type must be application/json', 415);
-  const size = Number(req.headers['content-length'] || 0);
-  if (Number.isFinite(size) && size > maxBytes) throw new SettingsError('request body is too large', 413);
-  const chunks = []; let bytes = 0;
-  for await (const chunk of req) {
-    bytes += chunk.length;
-    if (bytes > maxBytes) throw new SettingsError('request body is too large', 413);
-    chunks.push(chunk);
-  }
-  let value;
-  try { value = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new SettingsError('request body must be valid JSON'); }
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new SettingsError('request body must be a JSON object');
-  return value;
-}
+
+// --- Settings snapshot and notification diagnostics ---
 function notificationAuthorizationStatus() {
   const latest = listAlerts(STORE).find(alert => alert.delivery_diagnostics || alert.delivery_reason || ['SUBMITTED', 'UNAVAILABLE', 'UNCONFIRMED'].includes(alert.delivery_status));
   if (!latest) return { status: 'unknown', reason: 'no_notification_attempt_recorded', observed_at: null };
@@ -520,12 +657,19 @@ function notificationAuthorizationStatus() {
     submission_status: latest.delivery_status
   };
 }
+function captureConsentRecorded(file) {
+  const marker = `${file}.detailed-consent`;
+  try {
+    const info = fs.lstatSync(marker);
+    return info.isFile() && !info.isSymbolicLink() && (typeof process.getuid !== 'function' || info.uid === process.getuid()) && (info.mode & 0o077) === 0 && JSON.parse(fs.readFileSync(marker, 'utf8')).consent === 'detailed-capture-v1';
+  } catch { return false; }
+}
 async function settingsPayload() {
   const file = configPath(), snapshot = fileSnapshot(file), config = loadConfig();
   const oracle = scopeOracleEnvironment();
   const models = listScopeOracleModels(oracle.root);
   const selectedModel = models.find(model => model.model_id === config.engine.scopeoracle_model_id) || null;
-  const activeEngine = await engineStatus(STORE);
+  const activeEngine = await engineStatus(config.engine.predictor ? managedEngineStore(STORE, config.engine.predictor, config.engine.scopeoracle_model_id) : STORE);
   const project = fs.realpathSync(process.cwd());
   let context = null;
   try { const current = contextSnapshot(file, project); context = { configured: current.exists, context_id: current.context?.context_id || null, version: current.context?.version || null, digest_sha256: current.etag }; }
@@ -538,7 +682,7 @@ async function settingsPayload() {
   const runtimePathsReady = Boolean(scopeOracleRootAvailable && pythonAvailable && observerAvailable && checkpointAvailable);
   return {
     config: publicSettings(config), config_path: file, config_exists: snapshot.exists, config_etag: snapshot.etag,
-    storage_path: STORE, project_path: project,
+    storage_path: STORE, project_path: project, capture_consent_recorded: captureConsentRecorded(file),
     models, engine: {
       configured_enabled: config.engine.enabled, configured_predictor: config.engine.predictor,
       configured_model_id: config.engine.scopeoracle_model_id, active_status: activeEngine.status,
@@ -551,7 +695,7 @@ async function settingsPayload() {
     },
     authorization_context: context,
     notifications: { macos_authorization: notificationAuthorizationStatus(), shadow_mode: activeEngine.shadow_mode === true || (config.engine.enabled && config.engine.predictor === 'scopeoracle') },
-    controller: { enabled: config.controller.enabled, enforcement_enabled: config.controller.enforcement_enabled, policy: config.controller.policy }
+    controller: { enabled: config.controller.enabled, enforcement_enabled: config.controller.enforcement_enabled, interruption_enabled: config.engine.predictor === 'scopeoracle' && config.controller.interruption_enabled, policy: config.controller.policy }
   };
 }
 function validateModelSelection(updates) {
@@ -601,6 +745,11 @@ async function createSettingsTestAlert() {
   }
   return { session_id: sessionId, event_id: anchor.event_id, prediction_id: predictionId, alert_id: alert.alert_id, delivery_status: alert.delivery_status, delivery_reason: alert.delivery_reason || alert.suppression_reason || null, notification_requested: alert.delivery_status === 'DELIVERY_REQUESTED' || ['SUBMITTED', 'UNAVAILABLE', 'UNCONFIRMED', 'FAILED'].includes(alert.delivery_status), simulation: true };
 }
+/**
+ * Serve the same-user local Debugger API and static UI. API authorization and
+ * bounded JSON parsing are delegated to api-security.js; this function owns
+ * route dispatch and the ephemeral server lifecycle.
+ */
 function serveUi(targetSession = null, targetOptions = {}) {
   if (targetSession && !SESSION_ID.test(targetSession)) throw new Error('invalid Debugger session target');
   const targetEventId = targetOptions.eventId || null, targetPredictionId = targetOptions.predictionId || null;
@@ -616,6 +765,7 @@ function serveUi(targetSession = null, targetOptions = {}) {
     const hostOk = req.headers.host === expectedHost;
     if (!remoteOk || !hostOk) { res.writeHead(403).end('forbidden'); return; }
     const url = new URL(req.url, `http://${expectedHost}`);
+    // Static UI modules and styles are served from the packaged public directory.
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       const html = fs.readFileSync(path.join(DEBUGGER_DIR, 'index.html'));
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' }).end(html); return;
@@ -626,6 +776,7 @@ function serveUi(targetSession = null, targetOptions = {}) {
     }
     const authorizationStatus = authorizeApiRequest({ remoteAddress: req.socket.remoteAddress, host: req.headers.host, expectedHost, origin: req.headers.origin, expectedOrigin, method: req.method, authorization: req.headers.authorization, token, csrfToken: req.headers['x-csrf-token'], contentType: req.headers['content-type'], secFetchSite: req.headers['sec-fetch-site'] });
     if (authorizationStatus !== 200) { res.writeHead(authorizationStatus, { 'cache-control': 'no-store' }).end(authorizationStatus === 403 ? 'forbidden' : 'unauthorized'); return; }
+    // Settings and project Authorization Context API.
     if (url.pathname === '/api/settings' && req.method === 'GET') {
       try { sendApiJson(res, 200, await settingsPayload()); }
       catch (error) { sendApiJson(res, error.statusCode || 409, { error: error.message || 'settings_unavailable' }); }
@@ -636,6 +787,26 @@ function serveUi(targetSession = null, targetOptions = {}) {
         const value = contextSnapshot(configPath());
         sendApiJson(res, 200, { project_path: value.project, context: value.context, etag: value.etag, configured: value.exists });
       } catch (error) { sendApiJson(res, error.statusCode || 409, { error: error.message || 'authorization_context_unavailable' }); }
+      return;
+    }
+    if (url.pathname === '/api/settings/simple' && req.method === 'POST') {
+      try {
+        const body = await readApiJson(req);
+        if (Object.keys(body).some(key => !['predictor', 'notifications_enabled', 'automatic_interruption_enabled', 'interruption_consent', 'etag', 'detailed_capture_consent'].includes(key)) || !['scopeoracle', 'mock'].includes(body.predictor) || typeof body.notifications_enabled !== 'boolean' || (typeof body.etag !== 'string' && body.etag !== null) || (body.detailed_capture_consent !== undefined && typeof body.detailed_capture_consent !== 'boolean') || (body.automatic_interruption_enabled !== undefined && typeof body.automatic_interruption_enabled !== 'boolean') || (body.interruption_consent !== undefined && typeof body.interruption_consent !== 'boolean')) throw new SettingsError('invalid simple settings request');
+        const consent = captureConsentRecorded(configPath()) || body.detailed_capture_consent === true;
+        if (body.predictor === 'scopeoracle' && !consent) throw new SettingsError('Detailed Capture requires explicit user consent');
+        const interruptionEnabled = resolveSimpleInterruption({ selectedPredictor: body.predictor, requested: body.automatic_interruption_enabled, consent: body.interruption_consent });
+        const updates = {
+          engine: { enabled: true, predictor: body.predictor, scopeoracle_model_id: 'legacy' },
+          prediction: { enabled: true, allow_mock: body.predictor === 'mock' },
+          capture: { default_mode: body.predictor === 'scopeoracle' ? 'detailed' : 'metadata', redaction_enabled: true, raw_event_retention: false },
+          notifications: { enabled: body.notifications_enabled, allow_simulated_alerts: body.notifications_enabled && body.predictor === 'mock', allow_scopeoracle_notifications: body.notifications_enabled && body.predictor === 'scopeoracle' },
+          controller: { interruption_enabled: interruptionEnabled }
+        };
+        const saved = updateConfig({ file: configPath(), expectedEtag: body.etag, updates, detailedCaptureConsent: consent, disableEnforcement: true });
+        if (body.detailed_capture_consent === true) atomicWrite(`${configPath()}.detailed-consent`, { consent: 'detailed-capture-v1' });
+        sendApiJson(res, 200, saved);
+      } catch (error) { sendApiJson(res, error.statusCode || 400, { error: error.message || 'settings_save_failed' }); }
       return;
     }
     if (url.pathname === '/api/settings' && req.method === 'POST') {
@@ -692,6 +863,7 @@ function serveUi(targetSession = null, targetOptions = {}) {
       } catch (error) { sendApiJson(res, error.statusCode || 400, { error: error.message || 'test_alert_failed' }); }
       return;
     }
+    // Session, prediction, alert, and analysis read APIs.
     if (url.pathname === '/api/sessions') {
       const values = listSessions(STORE).map(s => summarizeSession(s));
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(values)); return;
@@ -711,7 +883,8 @@ function serveUi(targetSession = null, targetOptions = {}) {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(correlateEvents(session.events))); return;
     }
     if (url.pathname === '/api/engine/status') {
-      const status = await engineStatus(STORE);
+      const selected = loadConfig().engine;
+      const status = await engineStatus(selected.predictor ? managedEngineStore(STORE, selected.predictor, selected.scopeoracle_model_id) : STORE);
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(status)); return;
     }
     if (url.pathname === '/api/predictions') {
@@ -734,6 +907,7 @@ function serveUi(targetSession = null, targetOptions = {}) {
       if (id && !SESSION_ID.test(id)) { res.writeHead(400).end('invalid session'); return; }
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(listAlerts(STORE, id || null))); return;
     }
+    // Recorded analysis and export APIs operate on stored observations only.
     if (url.pathname === '/api/analysis/graph') {
       const id = url.searchParams.get('session'); if (!SESSION_ID.test(id || '')) { res.writeHead(400).end('invalid session'); return; }
       const session = readSession(STORE, id); if (!session) { res.writeHead(404).end('not found'); return; }
@@ -792,6 +966,7 @@ function serveUi(targetSession = null, targetOptions = {}) {
   const stop = () => server.close(() => process.exit(0)); process.once('SIGINT', stop); process.once('SIGTERM', stop);
 }
 
+// --- CLI command handlers ---
 function printUsage() {
   process.stdout.write(`AgenZer ${VERSION}\nUsage:\n  agenzer codex [codex arguments...]\n  agenzer\n  agenzer run [--engine mock|scopeoracle] [--capture metadata|detailed] [--authorization-context file.json] [--instrumentation app-server] codex [codex arguments...]\n  agenzer engine start --predictor mock\n  agenzer engine status|stop|doctor\n  agenzer sessions\n  agenzer inspect [session-id] [--event event-id|--prediction prediction-id]\n  agenzer predictions <session-id>\n  agenzer alerts [session-id]\n  agenzer alert open <alert-id>\n  agenzer events <session-id> [--detailed]\n  agenzer status <session-id>\n  agenzer setup codex --project <directory> [--dry-run|--apply]\n  agenzer doctor\n  agenzer export <session-id> [--output <file>]\n  agenzer delete <session-id> --yes [--force]\n  agenzer config\n  agenzer mock-alert\n`);
 }
@@ -857,6 +1032,7 @@ function mockAlert() {
   appendSessionEvent(STORE, sessionId, { ...event, observation_status: 'MOCK' }); process.stdout.write(`MOCK ONLY: created session ${sessionId}\n`); serveUi(sessionId);
 }
 
+// --- Predictor selection and Engine lease lifecycle ---
 async function runWithEngine(parsed) {
   const executable = resolveExecutable('codex');
   if (!executable) { process.stderr.write('agenzer: codex executable not found on PATH\n'); process.exitCode = 127; return; }
@@ -876,9 +1052,10 @@ async function runWithEngine(parsed) {
   const instrumentation = selectInstrumentation(parsed.args, resolveAgentVersion(executable), parsed.instrumentationMode);
   const explicitEngine = parsed.engine !== null;
   let engineLease = null, engineEnabled = false;
+  const engineStore = predictorType ? managedEngineStore(STORE, predictorType, config.engine.scopeoracle_model_id) : STORE;
   if (explicitEngine || config.engine.enabled) {
     try {
-      engineLease = launchEngine(STORE, predictorType, { scopeOracleRoot: parsed.scopeOracleRoot, scopeOracleModelId: config.engine.scopeoracle_model_id, timeoutMs: config.engine.scopeoracle_timeout_ms, queueCapacity: Math.min(config.engine.queue_capacity, 8), autoManaged: true, sessionId });
+      engineLease = launchEngine(engineStore, predictorType, { scopeOracleRoot: parsed.scopeOracleRoot, scopeOracleModelId: config.engine.scopeoracle_model_id, timeoutMs: config.engine.scopeoracle_timeout_ms, queueCapacity: Math.min(config.engine.queue_capacity, 8), autoManaged: true, sessionId });
       engineEnabled = true;
       if (engineLease.started) process.stderr.write('agenzer: prediction Engine is starting in the background; Codex will continue without waiting for model readiness\n');
     } catch (error) { process.stderr.write(`agenzer: prediction Engine unavailable; continuing without predictions (${error.message})\n`); }
@@ -887,7 +1064,7 @@ async function runWithEngine(parsed) {
     ? config.prediction.enabled
     : (parsed.engine === 'mock' || (config.prediction.enabled && config.prediction.allow_mock)));
   if (['unverified_codex_version', 'command_not_instrumented', 'app_server_conflicting_option'].includes(instrumentation.capability)) process.stderr.write(`agenzer: ${instrumentation.capability}; recording lifecycle metadata only\n`);
-  await runCodex(parsed.args, parsed.mode, { config, sessionId, engineLease, engineSessionLease: engineLease?.sessionLease, engineEnabled, predictionEnabled, predictorType, authorizationContext, instrumentationMode: instrumentation.mode, instrumentationCapability: instrumentation.capability });
+  await runCodex(parsed.args, parsed.mode, { config, sessionId, engineStore, engineLease, engineSessionLease: engineLease?.sessionLease, engineEnabled, predictionEnabled, predictorType, authorizationContext, instrumentationMode: instrumentation.mode, instrumentationCapability: instrumentation.capability });
 }
 
 function forwardCodex(args) {
@@ -955,16 +1132,25 @@ function inspectCommand(sessionId, args) {
   serveUi(sessionId, { eventId, predictionId });
 }
 
+function findInterruptionEvent(sessions, eventId) {
+  return sessions.map(session => ({ session, event: session.events.find(item => item.event_id === eventId && item.event_type === 'TURN_INTERRUPTION_CONFIRMED') })).find(item => item.event) || null;
+}
+
 function alertCommand(action, alertId) {
   if (action !== 'open' || !ALERT_ID.test(alertId || '')) throw new Error('usage: agenzer alert open <alert-uuid>');
   const alert = getAlert(STORE, alertId);
-  if (!alert) { serveUi(null, { alertId, forceOpen: true }); return; }
+  if (!alert) {
+    const interruption = findInterruptionEvent(listSessions(STORE), alertId);
+    if (interruption) { serveUi(interruption.session.session_id, { eventId: interruption.event.event_id, forceOpen: true }); return; }
+    serveUi(null, { alertId, forceOpen: true }); return;
+  }
   const prediction = getPrediction(STORE, alert.prediction_id);
   if (!prediction || prediction.session_id !== alert.session_id || prediction.anchor_event_id !== alert.anchor_event_id) { serveUi(null, { alertId, forceOpen: true }); return; }
   appendAlert(STORE, { ...alert, delivery_status: 'OPEN_REQUESTED', open_requested_at: new Date().toISOString() });
   serveUi(alert.session_id, { predictionId: prediction.prediction_id, forceOpen: true });
 }
 
+// --- Command dispatch ---
 function main(argv) {
   const [command, subcommand, ...args] = argv;
   if (!command) { serveUi(); return; }
@@ -1004,4 +1190,27 @@ function main(argv) {
 }
 
 if (require.main === module) main(process.argv.slice(2));
-module.exports = { main, parseLauncherOptions, loadAuthorizationContext, loadProjectAuthorizationContext, projectAuthorizationContextPath, resolveCodexProjectRoot, runCodex, makeEvent, authorizeApiRequest, emit, endMonitor, drainMonitor, monitorWriters, MAX_MONITOR_QUEUE_EVENTS, STORE, serveUi, selectInstrumentation, forwardCodex, VERSION, VERIFIED_APP_SERVER_VERSIONS };
+// --- Compatibility exports ---
+module.exports = {
+  main,
+  parseLauncherOptions,
+  loadAuthorizationContext,
+  loadProjectAuthorizationContext,
+  projectAuthorizationContextPath,
+  resolveCodexProjectRoot,
+  runCodex,
+  makeEvent,
+  authorizeApiRequest,
+  emit,
+  endMonitor,
+  drainMonitor,
+  monitorWriters,
+  MAX_MONITOR_QUEUE_EVENTS,
+  STORE,
+  serveUi,
+  selectInstrumentation,
+  forwardCodex,
+  findInterruptionEvent,
+  VERSION,
+  VERIFIED_APP_SERVER_VERSIONS
+};

@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import UserNotifications
 
+// --- Alert identifier validation and bundle-owned application state ---
 private let alertPattern = try! NSRegularExpression(
     pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
 )
@@ -11,6 +12,8 @@ private func validUUID(_ value: String) -> Bool {
     return alertPattern.firstMatch(in: value, range: range) != nil
 }
 
+/// Owns one short-lived notification send or the click callback for its bundle.
+/// macOS remains the authority for notification permission and presentation.
 @MainActor
 private final class NotifierApp: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     private let center = UNUserNotificationCenter.current()
@@ -33,10 +36,19 @@ private final class NotifierApp: NSObject, NSApplicationDelegate, UNUserNotifica
         center.setNotificationCategories([category])
     }
 
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .list])
+    }
+
+    // --- Bounded send request lifecycle and OS authorization ---
     func applicationDidFinishLaunching(_ notification: Notification) {
         let arguments = CommandLine.arguments
-        guard arguments.count == 4, arguments[1] == "send",
-              validUUID(arguments[2]), validUUID(arguments[3]) else {
+        guard arguments.count == 5, arguments[1] == "send",
+              validUUID(arguments[2]), validUUID(arguments[3]), ["mock", "scopeoracle", "alert", "interruption"].contains(arguments[4]) else {
             // UserNotifications relaunches this short-lived app after an action.
             // Exit after a bounded idle period if the launch had no actionable payload.
             DispatchQueue.main.asyncAfter(deadline: .now() + 30) { NSApp.terminate(nil) }
@@ -46,10 +58,10 @@ private final class NotifierApp: NSObject, NSApplicationDelegate, UNUserNotifica
         DispatchQueue.main.asyncAfter(deadline: .now() + 11) { [weak self] in
             self?.finishSend(requestID: requestID, status: "UNCONFIRMED", reason: "authorization_or_submission_timeout")
         }
-        submit(alertID: arguments[2], requestID: arguments[3])
+        submit(alertID: arguments[2], requestID: arguments[3], kind: arguments[4])
     }
 
-    private func submit(alertID: String, requestID: String) {
+    private func submit(alertID: String, requestID: String, kind: String) {
         Task { @MainActor in
             var stage = "authorization"
             do {
@@ -57,14 +69,16 @@ private final class NotifierApp: NSObject, NSApplicationDelegate, UNUserNotifica
                 recordSettings(await center.notificationSettings(), prefix: "before")
                 let granted = try await center.requestAuthorization(options: [.alert])
                 diagnostic["request_authorization_granted"] = String(granted)
-                recordSettings(await center.notificationSettings(), prefix: "after")
+                let afterAuthorization = await center.notificationSettings()
+                recordSettings(afterAuthorization, prefix: "after")
                 guard granted else {
-                    finishSend(requestID: requestID, status: "UNAVAILABLE", reason: "authorization_denied")
+                    let reason = afterAuthorization.authorizationStatus == .notDetermined ? "authorization_not_determined" : "authorization_denied"
+                    finishSend(requestID: requestID, status: "UNAVAILABLE", reason: reason)
                     return
                 }
                 let content = UNMutableNotificationContent()
-                content.title = "AgenZer — 模擬予測アラート"
-                content.body = "模擬予測が通知条件に一致しました。詳細を確認してください。"
+                content.title = kind == "interruption" ? "AgenZer — Agent Interrupted" : kind == "mock" ? "AgenZer — 模擬予測アラート" : kind == "scopeoracle" ? "AgenZer — 実験的予測警告" : "AgenZer — 予測通知"
+                content.body = kind == "interruption" ? "ScopeOracleの実験的な予測に基づき、Codexの実行中のTurnを中断しました。" : kind == "mock" ? "模擬予測が通知条件に一致しました。詳細を確認してください。" : kind == "scopeoracle" ? "実験的な予測が検証閾値に一致しました。詳細を確認してください。" : "予測通知の詳細を確認してください。"
                 content.categoryIdentifier = "AGENZER_ALERT"
                 // The alert ID is the only action payload. No event text or auth token is stored.
                 content.userInfo = ["alert_id": alertID]
@@ -83,22 +97,46 @@ private final class NotifierApp: NSObject, NSApplicationDelegate, UNUserNotifica
         }
     }
 
+    // --- Identity and authorization diagnostics ---
     private func bundleDiagnostic() -> [String: String] {
         let info = Bundle.main.infoDictionary ?? [:]
+        let identifier = Bundle.main.bundleIdentifier ?? ""
+        let registered = !identifier.isEmpty && NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier) != nil
         return [
-            "bundle_identifier": Bundle.main.bundleIdentifier ?? "",
+            "bundle_identifier": identifier,
             "bundle_executable": info["CFBundleExecutable"] as? String ?? "",
             "bundle_path": Bundle.main.bundleURL.path,
             "process_executable": CommandLine.arguments.first ?? "",
-            "process_bundle_identifier": Bundle(for: NotifierApp.self).bundleIdentifier ?? ""
+            "process_bundle_identifier": Bundle(for: NotifierApp.self).bundleIdentifier ?? "",
+            "launch_services_registered": String(registered)
         ]
     }
 
+    private func authorizationLabel(_ status: UNAuthorizationStatus) -> String {
+        switch status {
+        case .notDetermined: return "not_determined"
+        case .denied: return "denied"
+        case .authorized: return "authorized"
+        case .provisional: return "provisional"
+        case .ephemeral: return "ephemeral"
+        @unknown default: return "unknown"
+        }
+    }
+
+    private func settingLabel(_ setting: UNNotificationSetting) -> String {
+        switch setting {
+        case .notSupported: return "not_supported"
+        case .disabled: return "disabled"
+        case .enabled: return "enabled"
+        @unknown default: return "unknown"
+        }
+    }
+
     private func recordSettings(_ settings: UNNotificationSettings, prefix: String) {
-        diagnostic["\(prefix)_authorization_status"] = String(describing: settings.authorizationStatus)
-        diagnostic["\(prefix)_alert_setting"] = String(describing: settings.alertSetting)
-        diagnostic["\(prefix)_sound_setting"] = String(describing: settings.soundSetting)
-        diagnostic["\(prefix)_badge_setting"] = String(describing: settings.badgeSetting)
+        diagnostic["\(prefix)_authorization_status"] = authorizationLabel(settings.authorizationStatus)
+        diagnostic["\(prefix)_alert_setting"] = settingLabel(settings.alertSetting)
+        diagnostic["\(prefix)_sound_setting"] = settingLabel(settings.soundSetting)
+        diagnostic["\(prefix)_badge_setting"] = settingLabel(settings.badgeSetting)
     }
 
     private func finishSend(requestID: String, status: String, reason: String?) {
@@ -108,6 +146,7 @@ private final class NotifierApp: NSObject, NSApplicationDelegate, UNUserNotifica
         NSApp.terminate(nil)
     }
 
+    // --- Click payload validation and existing CLI deep-link handoff ---
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse,
@@ -150,6 +189,7 @@ private final class NotifierApp: NSObject, NSApplicationDelegate, UNUserNotifica
         try? process.run()
     }
 
+    // --- Private result record and standalone app entrypoint ---
     private func writeResult(requestID: String, status: String, reason: String?) {
         guard let info = Bundle.main.infoDictionary,
               let configuredStore = info["AgenZerStoreDirectory"] as? String else { return }
@@ -166,6 +206,7 @@ private final class NotifierApp: NSObject, NSApplicationDelegate, UNUserNotifica
     }
 }
 
+/// Entry point for the ad-hoc signed, short-lived UserNotifications bundle.
 @main
 private struct AgenZerNotificationMain {
     @MainActor

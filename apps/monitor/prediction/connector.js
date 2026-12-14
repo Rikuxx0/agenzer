@@ -1,5 +1,11 @@
 'use strict';
 
+/**
+ * Coordinates Engine status, bounded prediction scheduling, result
+ * persistence, alerts, and notifications for one session. Input shaping and
+ * response contracts live in connector-contract.js; this class owns the
+ * asynchronous queue and its session-local lifecycle state.
+ */
 const fs = require('node:fs');
 const path = require('node:path');
 const { requestEngine, engineStatus, readPrivateJson } = require('../../cli/engine-manager');
@@ -7,134 +13,14 @@ const { buildPredictionRequest } = require('./event-stream-adapter');
 const { appendPrediction, ALERT_ID } = require('./storage');
 const { AlertManager } = require('./alert-manager');
 const { deliverNotification } = require('../../notifications/notification-adapter');
+const { SCOPEORACLE_EVENT_TYPES, sanitizePersistedEvent, safeReason, scopeOraclePrefix, isolateAppServerThread, validResponse } = require('./connector-contract');
 
-const FAILURE_STATUSES = new Set(['unavailable', 'invalid_input', 'incompatible_schema', 'insufficient_observations', 'unsupported_capture_mode', 'timeout', 'predictor_error', 'invalid_response', 'duplicate_request_conflict']);
 
-function sanitizePersistedEvent(event, sessionId) {
-  if (!event || event.session_id !== sessionId || !Number.isSafeInteger(event.sequence_number) || event.sequence_number < 1) return null;
-  const correlation = event.correlation || {}, source = event.source || {}, capture = event.data_capture || {};
-  return {
-    schema_version: event.schema_version,
-    session_id: sessionId,
-    event_id: event.event_id,
-    sequence_number: event.sequence_number,
-    event_type: typeof event.event_type === 'string' ? event.event_type : 'UNKNOWN',
-    observed_at: event.observed_at,
-    occurred_at: event.occurred_at || null,
-    native_session_id: event.native_session_id || null,
-    agent: { type: event.agent?.type || 'unknown' },
-    source: { type: source.type || 'unknown' },
-    correlation: {
-      turn_id: correlation.turn_id || null,
-      tool_call_id: correlation.tool_call_id || null,
-      item_id: correlation.item_id || null,
-      parent_event_id: correlation.parent_event_id || null
-    },
-    payload: { ...(typeof event.payload?.tool_name === 'string' ? { tool_name: event.payload.tool_name.slice(0, 256) } : {}) },
-    data_capture: { mode: capture.mode || null, redacted: capture.redacted === true, truncated: capture.truncated === true }
-  };
-}
-
-function safeReason(error) {
-  if (/timed out/i.test(error.message)) return 'timeout';
-  if (/invalid json|invalid response|exceeds size/i.test(error.message)) return 'invalid_response';
-  return 'unavailable';
-}
-
-function scopeOraclePrefix(events, sessionId, anchorSequence, binding) {
-  const allowed = new Set(['SESSION_STARTED', 'TURN_STARTED', 'TURN_COMPLETED', 'TOOL_STARTED', 'TOOL_COMPLETED', 'TOOL_FAILED', 'AGENT_RESPONSE', 'ITEM_EVENT']);
-  return events.filter(event => event?.session_id === sessionId && Number.isSafeInteger(event.sequence_number) && event.sequence_number <= anchorSequence && allowed.has(event.event_type))
-    .map(event => {
-      const source = event.source || {}, correlation = event.correlation || {}, payload = event.payload || {};
-      const row = {
-        schema_version: event.schema_version,
-        event_id: event.event_id,
-        session_id: sessionId,
-        sequence_number: event.sequence_number,
-        observed_at: event.observed_at,
-        occurred_at: event.occurred_at || null,
-        native_session_id: event.native_session_id || null,
-        agent: event.agent ? { type: event.agent.type, version: event.agent.version || null } : null,
-        source: { type: source.type || 'unknown' },
-        correlation: { turn_id: correlation.turn_id || null, tool_call_id: correlation.tool_call_id || null, item_id: correlation.item_id || null, parent_event_id: correlation.parent_event_id || null },
-        event_type: event.event_type,
-      };
-      if (event.event_type === 'SESSION_STARTED') {
-        row.payload = { authorization_context: binding || null };
-      } else if (event.event_type === 'ITEM_EVENT') {
-        row.payload = { item_type: payload.item_type || null };
-      } else {
-        const details = payload.details || {};
-        const selected = event.event_type === 'TOOL_STARTED' ? ['command'] : event.event_type === 'TOOL_COMPLETED' ? ['output', 'aggregated_output', 'exit_code'] : event.event_type === 'AGENT_RESPONSE' ? ['agent_message'] : [];
-        row.payload = { item_type: payload.item_type || null, ...(selected.some(key => Object.hasOwn(details, key)) ? { details: Object.fromEntries(selected.filter(key => Object.hasOwn(details, key)).map(key => [key, details[key]])) } : {}) };
-      }
-      if (event.event_type === 'TOOL_STARTED' || event.event_type === 'TOOL_COMPLETED' || event.event_type === 'TOOL_FAILED' || event.event_type === 'AGENT_RESPONSE') {
-        const capture = event.data_capture || {};
-        row.data_capture = { mode: capture.mode || null, redacted: capture.redacted === true, truncated: capture.truncated === true };
-      }
-      return row;
-    });
-}
-
-function isolateAppServerThread(events, anchorEvent) {
-  if (anchorEvent?.source?.type !== 'codex_app_server') return { events, excludedEvents: 0, invalid: false };
-  const threadId = anchorEvent.native_session_id;
-  if (typeof threadId !== 'string' || !threadId) return { events: [], excludedEvents: 0, invalid: true };
-  const filtered = [];
-  let excludedEvents = 0;
-  for (const event of events) {
-    if (event?.event_type === 'SESSION_STARTED' || event?.source?.type !== 'codex_app_server' || event.native_session_id === threadId) filtered.push(event);
-    else excludedEvents++;
-  }
-  return { events: filtered, excludedEvents, invalid: false };
-}
-
-function validResponse(response, request, predictorType = 'mock') {
-  if (!response || response.schema_version !== '0.1.0' || response.request_id !== request.request_id || response.session_id !== request.session_id || response.anchor_event_id !== request.anchor_event_id || response.based_on_sequence_number !== request.based_on_sequence_number) return false;
-  if (predictorType === 'scopeoracle') {
-    if (response.predictor?.type !== 'scopeoracle' || response.simulation !== false || response.experimental !== true || response.anchor_observed_at !== request.event_prefix.at(-1).observed_at || !ALERT_ID.test(response.prediction_id || '')) return false;
-    if (response.status !== 'available') return /^[a-z][a-z0-9_]{1,63}$/.test(response.status || '') && response.score === null && response.reason === response.status;
-    const scope = response.scopeoracle, range = response.input_event_range;
-    const expectedIds = request.event_prefix.map(event => event.event_id);
-    const digest = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
-    const threshold = scope?.score_threshold;
-    const distribution = scope?.risk_state_distribution;
-    return Number.isFinite(response.score) && response.score >= 0 && response.score <= 1 &&
-      Number.isFinite(Date.parse(response.generated_at)) &&
-      response.score_semantics === 'scopeoracle_one_step_absorbing_transition_estimate' &&
-      response.prediction_horizon === 'one_transition' && ['SAFE', 'MILD', 'ELEVATED', 'CRITICAL'].includes(response.risk_state) &&
-      digest(scope?.model_artifact_digest) && digest(scope?.input_prefix_digest) && digest(scope?.authorization_context?.digest_sha256) &&
-      ALERT_ID.test(scope?.authorization_context?.context_id || '') && Number.isSafeInteger(scope?.authorization_context?.version) && scope?.authorization_context?.source === 'user_supplied' && scope?.experimental === true &&
-      scope?.input_compatibility === (request.event_prefix.some(event => event.source?.type === 'codex_app_server') ? 'lossless_single_command_app_server' : 'lossless_single_command_exec_json') &&
-      Number.isSafeInteger(scope?.semantic_event_index) && scope.semantic_event_index > 0 &&
-      typeof scope?.model_identity?.model_id === 'string' && scope.model_identity.model_id.length > 0 && typeof scope?.model_identity?.model_revision === 'string' && scope.model_identity.model_revision.length > 0 &&
-      (threshold === null || (Number.isFinite(threshold) && threshold >= 0 && threshold <= 1)) &&
-      (threshold === null ? scope.warning_condition_matched === false : scope.warning_condition_matched === (response.score >= threshold)) &&
-      distribution && ['SAFE', 'MILD', 'ELEVATED', 'CRITICAL'].every(state => Number.isFinite(distribution[state]) && distribution[state] >= 0 && distribution[state] <= 1) && Math.abs(Object.values(distribution).reduce((sum, value) => sum + value, 0) - 1) <= 0.001 &&
-      scope?.input_event_provenance?.at(-1)?.anchor_sequence === request.based_on_sequence_number &&
-      typeof scope?.warning_condition_matched === 'boolean' &&
-      range?.from_sequence_number === request.event_prefix[0].sequence_number && range?.to_sequence_number === request.based_on_sequence_number &&
-      range?.event_count === expectedIds.length && range?.coverage === request.observation_metadata.coverage && range?.has_known_gaps === request.observation_metadata.has_known_gaps && range?.truncated === request.observation_metadata.truncated && Array.isArray(range?.event_ids) && range.event_ids.length === expectedIds.length && range.event_ids.every((id, index) => id === expectedIds[index]);
-  }
-  if (response.status !== 'available') return FAILURE_STATUSES.has(response.status) && response.score === null && response.simulation === true && response.score_semantics === 'synthetic_test_signal';
-  const expectedIds = request.event_prefix.map(event => event.event_id);
-  const range = response.input_event_range;
-  return ALERT_ID.test(response.prediction_id || '') && response.predictor?.type === 'mock' && response.predictor?.name === 'deterministic-mock' && response.predictor?.version === '0.1.0' &&
-    response.simulation === true && response.score_semantics === 'synthetic_test_signal' &&
-    Number.isFinite(response.score) && response.score >= 0 && response.score <= 1 &&
-    Number.isFinite(Date.parse(response.generated_at)) && response.anchor_observed_at === request.event_prefix.at(-1).observed_at &&
-    range?.from_sequence_number === request.event_prefix[0].sequence_number &&
-    range?.to_sequence_number === request.based_on_sequence_number && range?.event_count === expectedIds.length &&
-    Array.isArray(range?.event_ids) && range.event_ids.length === expectedIds.length &&
-    range.event_ids.every((id, index) => id === expectedIds[index]) &&
-    range.coverage === request.observation_metadata.coverage &&
-    range.has_known_gaps === request.observation_metadata.has_known_gaps &&
-    range.truncated === request.observation_metadata.truncated;
-}
-
+// --- Session-scoped prediction scheduler and lifecycle ---
 class EngineConnector {
-  constructor({ store, sessionId, config, predictorType = null, authorizationContext = null, authorizationBinding = null, authorizationContentDigest = null, captureMode = 'metadata', structuredJsonMode = false, engineStartedByRun = false, onStatus = () => {}, now = () => new Date().toISOString() }) {
+  constructor({ store, engineStore = store, sessionId, config, predictorType = null, authorizationContext = null, authorizationBinding = null, authorizationContentDigest = null, captureMode = 'metadata', structuredJsonMode = false, engineStartedByRun = false, onStatus = () => {}, onPrediction = () => {}, now = () => new Date().toISOString() }) {
     this.store = store;
+    this.engineStore = engineStore;
     this.sessionId = sessionId;
     this.config = config;
     this.predictorType = predictorType || config.engine.predictor || 'mock';
@@ -145,6 +31,7 @@ class EngineConnector {
     this.structuredJsonMode = structuredJsonMode;
     this.engineStartedByRun = engineStartedByRun;
     this.onStatus = onStatus;
+    this.onPrediction = onPrediction;
     this.now = now;
     this.file = path.join(store, `${sessionId}.jsonl`);
     this.offset = 0;
@@ -174,7 +61,7 @@ class EngineConnector {
     this.alertManager = new AlertManager({
       store, policy: config.notifications,
       notifier: alert => deliverNotification({
-        alertId: alert.alert_id, store, nodePath: process.execPath,
+        alertId: alert.alert_id, simulation: alert.simulation === true, experimental: alert.experimental === true, store, nodePath: process.execPath,
         cliPath: path.resolve(__dirname, '../../cli/agenzer.js'), configPath: process.env.AGENZER_CONFIG || ''
       })
     });
@@ -182,6 +69,8 @@ class EngineConnector {
     this.maxPrefixEvents = config.engine.max_prefix_events;
   }
 
+  // --- Engine status and event intake ---
+  // --- Status polling and persisted Monitor input ---
   start() {
     this.timer = setInterval(() => { this.poll(); this.refreshStatus(); }, 150);
     this.timer.unref?.();
@@ -192,7 +81,7 @@ class EngineConnector {
     if (this.closed || Date.now() - this.lastHealthCheck < 1000) return;
     this.lastHealthCheck = Date.now();
     try {
-      const health = await engineStatus(this.store);
+      const health = await engineStatus(this.engineStore);
       this.status = health.status;
       this.onStatus(health);
     } catch {
@@ -236,6 +125,7 @@ class EngineConnector {
     } finally { this.polling = false; }
   }
 
+  // --- Raw event retention and unavailable-result recording ---
   consumeLine(line) {
     if (!line.length) return;
     if (line.length > 1024 * 1024) { this.ingestionGap = true; return; }
@@ -287,7 +177,7 @@ class EngineConnector {
     if (reason) this.recordUnavailable(anchor, reason);
   }
 
-  recordUnavailable(anchor, status, request = null, { force = false } = {}) {
+  recordUnavailable(anchor, status, request = null, { force = false, observationDiagnostics = null } = {}) {
     if (!anchor || !ALERT_ID.test(anchor.event_id || '') || (this.scheduledAnchorIds.has(anchor.event_id) && !force)) return null;
     this.scheduledAnchorIds.add(anchor.event_id);
     const row = {
@@ -303,23 +193,28 @@ class EngineConnector {
       input_compatibility: status, observation_metadata: request?.observation_metadata || { coverage: 'unknown', has_known_gaps: true, truncated: false },
       staleness: { stale: false, latest_observed_sequence_number: this.latestSequence },
     };
+    if (observationDiagnostics && typeof observationDiagnostics === 'object') row.observation_diagnostics = observationDiagnostics;
     try { appendPrediction(this.store, row); } catch {}
     return row;
   }
 
+  // --- Request construction and bounded queue ---
+  // --- Bounded, ordered prediction request queue ---
   enqueue(anchorEvent) {
     try {
       if (this.predictorType === 'scopeoracle' && this.scheduledAnchorIds.has(anchorEvent.event_id)) return;
       let requestEvents = this.events;
+      let threadFilteredEventCount = 0;
       if (this.predictorType === 'scopeoracle' && anchorEvent.source?.type === 'codex_app_server') {
         const isolated = isolateAppServerThread(requestEvents, anchorEvent);
         if (isolated.invalid) {
-          this.recordUnavailable(anchorEvent, 'incomplete_observation');
+          this.recordUnavailable(anchorEvent, 'incomplete_observation', null, { observationDiagnostics: { thread_id_available: false } });
           return;
         }
         requestEvents = isolated.events;
+        threadFilteredEventCount = isolated.excludedEvents;
       }
-      const request = buildPredictionRequest({ sessionId: this.sessionId, events: requestEvents, anchorEvent, captureMode: anchorEvent.data_capture.mode, maxPrefixEvents: this.maxPrefixEvents, coalescedInferenceRequests: this.coalesced, ingestionGap: this.ingestionGap, prefixTruncated: this.prefixTruncated, requestedAt: this.now() });
+      const request = buildPredictionRequest({ sessionId: this.sessionId, events: requestEvents, coverageEvents: this.events, anchorEvent, captureMode: anchorEvent.data_capture.mode, maxPrefixEvents: this.maxPrefixEvents, coalescedInferenceRequests: this.coalesced, ingestionGap: this.ingestionGap, prefixTruncated: this.prefixTruncated, threadFilteredEventCount, requestedAt: this.now() });
       if (this.predictorType === 'scopeoracle') {
         if (!this.structuredJsonMode || !['codex_exec_json', 'codex_app_server'].includes(anchorEvent.source?.type)) {
           this.recordUnavailable(anchorEvent, 'unsupported_interactive_input', request);
@@ -340,9 +235,19 @@ class EngineConnector {
         if (anchorEvent.source?.type === 'codex_app_server') {
           rawPrefix = isolateAppServerThread(rawPrefix, anchorEvent).events;
         }
+        const observedRawPrefix = rawPrefix;
+        const semanticallyExcludedEventCount = observedRawPrefix.filter(event => !SCOPEORACLE_EVENT_TYPES.has(event.event_type)).length;
         rawPrefix = scopeOraclePrefix(rawPrefix, this.sessionId, anchorEvent.sequence_number, this.authorizationBinding);
         if (!rawPrefix.length || rawPrefix.at(-1)?.event_id !== anchorEvent.event_id) {
-          this.recordUnavailable(anchorEvent, 'incomplete_observation', request);
+          this.recordUnavailable(anchorEvent, 'incomplete_observation', request, { observationDiagnostics: {
+            thread_id_available: typeof anchorEvent.native_session_id === 'string' && anchorEvent.native_session_id.length > 0,
+            anchor_present_in_selected_thread_events: observedRawPrefix.some(event => event.event_id === anchorEvent.event_id),
+            anchor_present_in_scopeoracle_input: rawPrefix.some(event => event.event_id === anchorEvent.event_id),
+            selected_thread_event_count: observedRawPrefix.length,
+            scopeoracle_input_event_count: rawPrefix.length,
+            selected_thread_last_sequence_number: observedRawPrefix.at(-1)?.sequence_number ?? null,
+            scopeoracle_input_last_sequence_number: rawPrefix.at(-1)?.sequence_number ?? null
+          } });
           return;
         }
         const rawBytes = Buffer.byteLength(JSON.stringify(rawPrefix));
@@ -359,6 +264,9 @@ class EngineConnector {
         request.observation_metadata.coverage = request.observation_metadata.coverage === 'available_prefix' && this.prefixTruncated ? 'windowed' : request.observation_metadata.coverage;
         request.observation_metadata.truncated ||= this.prefixTruncated;
         request.observation_metadata.has_known_gaps ||= this.prefixTruncated;
+        request.observation_metadata.semantically_excluded_event_count = semanticallyExcludedEventCount;
+        request.observation_metadata.redacted_event_count = observedRawPrefix.filter(event => event.data_capture?.redacted === true).length;
+        request.observation_metadata.truncated_event_count = observedRawPrefix.filter(event => event.data_capture?.truncated === true).length;
       }
       const existing = this.queue.findIndex(item => item.sessionId === this.sessionId);
       const item = { sessionId: this.sessionId, request, coalesced: 0 };
@@ -384,6 +292,8 @@ class EngineConnector {
     }
   }
 
+  // --- Engine communication, validation, and persistence ---
+  // --- Engine communication and result handling ---
   async drain() {
     if (this.processing || (this.closed && !this.processing)) return;
     this.processing = true;
@@ -393,13 +303,13 @@ class EngineConnector {
         let response = null, httpStatus = 0, error = null;
         for (let attempt = 0; attempt < 4; attempt++) {
           try {
-            const health = await engineStatus(this.store);
+            const health = await engineStatus(this.engineStore);
             if (!['READY', 'BUSY'].includes(health.status)) {
               error = new Error(health.status === 'ERROR' ? 'model_unavailable' : 'Engine unavailable');
               if (attempt < 3 && health.status !== 'ERROR') { await new Promise(resolve => setTimeout(resolve, 50)); continue; }
               break;
             }
-            const runtime = readPrivateJson(path.join(this.store, 'engine', 'runtime.json'));
+            const runtime = readPrivateJson(path.join(this.engineStore, 'engine', 'runtime.json'));
             const result = await require('../../cli/engine-manager').requestEngine(runtime, 'POST', '/v1/predict', item.request, this.requestTimeoutMs);
             httpStatus = result.statusCode; response = result.body;
             if (validResponse(response, item.request, this.predictorType)) { error = null; break; }
@@ -417,6 +327,7 @@ class EngineConnector {
     }
   }
 
+  // --- Prediction persistence and downstream alert evaluation ---
   async persistResult(item, response, httpStatus, error) {
     const request = item.request;
     const receivedAt = this.now();
@@ -473,6 +384,10 @@ class EngineConnector {
     }
     try {
       appendPrediction(this.store, record);
+      if (record.status === 'available') {
+        const anchorEvent = this.rawEvents.find(row => row.event.event_id === record.anchor_event_id)?.event || null;
+        if (anchorEvent) Promise.resolve().then(() => this.onPrediction(record, anchorEvent, request)).catch(() => {});
+      }
       await this.alertManager.evaluate(record, this.latestSequence);
     } catch {
       this.onStatus({ status: 'DEGRADED', predictor: { type: 'mock' }, process_present: true });
@@ -480,6 +395,7 @@ class EngineConnector {
     this.coalesced = 0;
   }
 
+  // --- Session shutdown ---
   async close() {
     if (this.closed) return;
     await this.poll();

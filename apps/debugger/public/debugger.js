@@ -1,3 +1,8 @@
+/**
+ * Browser entrypoint for the Debugger. It owns transient view/filter state,
+ * while SessionStore owns event paging and the i18n modules own translations.
+ * The API token is read from the launch URL fragment and removed from history.
+ */
 import { SessionStore } from './session-store.mjs';
 import { eventDisplay, eventLabel, formatDate, getLocale, setLocale, statusLabel, translate } from './i18n/index.mjs';
 import { indexWarningAnchors, isTraceEventVisible, isWarningNode } from './risk-view.mjs';
@@ -13,6 +18,8 @@ const requestedEvent = deepLink.get('event');
 const requestedPrediction = deepLink.get('prediction');
 const requestedAlertId = deepLink.get('alert');
 history.replaceState(null, '', location.pathname + location.search);
+
+// --- Authenticated local API client ---
 async function api(route, params = {}, signal) {
   const response = await fetch('/api/' + route + '?' + new URLSearchParams(params), {
     headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal
@@ -31,6 +38,7 @@ async function apiPost(route, body, signal) {
   return value;
 }
 const store = new SessionStore((session, after, signal) => api('events', {session, after, limit:500}, signal));
+// --- Transient view state and shared display primitives ---
 const pages = ['Sessions','Trace','Graph','Replay','Compare'];
 let sessions = [], page = 'Sessions', generation = 0, detailVersion = 0, timer, speed = 1;
 let traceOffset = 0, extraFilters = {};
@@ -57,9 +65,11 @@ function search(label, value, change) {
 const pretty = v => eventLabel(v, locale);
 const captureName = v => statusLabel(v, 'generic', locale);
 const diffName = v => ({MATCHED:t('diff.MATCHED'),MODIFIED:t('diff.MODIFIED'),ADDED:t('diff.ADDED'),REMOVED:t('diff.REMOVED'),NOT_COMPARABLE:t('notComparable')})[v]||String(v||t('notComparable'));
+// --- Localization and navigation shell ---
 function applyLocale(next=getLocale()){
   locale=next;document.documentElement.lang=locale;document.title=t('app.title');
   $('#settings').textContent=t('settings');$('nav').setAttribute('aria-label',t('toggleNavigation'));
+  $('#context').textContent=t('simple.context');$('#language').textContent=locale==='ja'?'EN':'日本語';
   for(const [i,p] of pages.entries()){
     const b=navItems[i];if(!b)continue;const label=t('nav.'+p.toLowerCase());b.textContent=label;b.title=label;b.setAttribute('aria-label',label);
   }
@@ -79,6 +89,7 @@ function row(body,values) {
   return r;
 }
 function closeInspector(){detailVersion++;aside.replaceChildren();aside.hidden=true;store.selected=null;}
+// --- Warning index, deep-link errors, and navigation state ---
 async function refreshWarningIndex(force=false){
   const sessionId=store.id;
   if(!sessionId||store.loading)return;
@@ -123,11 +134,11 @@ function chrome(){
 }
 function navigate(next){
   stop();generation++;page=next;deepLinkError=null;closeInspector();actions.replaceChildren();tools.replaceChildren();content.replaceChildren();
-  $('h1').textContent=({Trace:t('page.trace'),Graph:t('page.graph'),Replay:t('page.replay'),Compare:t('page.compare'),Settings:t('page.settings'),Sessions:t('nav.sessions')})[next]||next;
+  $('h1').textContent=({Trace:t('page.trace'),Graph:t('page.graph'),Replay:t('page.replay'),Compare:t('page.compare'),Settings:t('page.settings'),Context:t('simple.context'),Sessions:t('nav.sessions')})[next]||next;
   chrome();
   if(!store.id && ['Trace','Replay','Graph'].includes(next)){content.append(button(t('chooseSession'),()=>navigate('Sessions')));return;}
   if(store.loading && ['Trace','Replay','Graph'].includes(next)){content.textContent=t('loadingSession');return;}
-  ({Sessions:sessionPage,Trace:tracePage,Graph:graphPage,Replay:replayPage,Compare:comparePage,Settings:settingsPage})[page]();
+  ({Sessions:sessionPage,Trace:tracePage,Graph:graphPage,Replay:replayPage,Compare:comparePage,Settings:settingsPage,Context:contextPage})[page]();
 }
 async function openSession(id){
   store.switchTo(id);traceOffset=0;extraFilters={};query='';type='';watch='';follow=true;graphMode='Behavior';forcedEventId=null;pendingScrollEventId=null;
@@ -137,6 +148,7 @@ async function openSession(id){
   try{await store.update();if(guard!==store.controller)return false;navigate(page);await refreshWarningIndex(true);return true;}
   catch{if(guard===store.controller)showDeepLinkError(t('deepLink.missingSession'));return false;}
 }
+// --- Session list and paged trace rendering ---
 function sessionPage(){
   tools.append(search(t('searchSessions'),'',()=>sessionRows()),select(t('captureMode'),[['',t('allCaptureModes')],...['metadata','detailed'].map(v=>[v,captureName(v)])],capture,v=>{capture=v;sessionRows();}),
     select(t('monitor'),[['',t('allStatuses')],...choices(['ACTIVE','STOPPED','UNKNOWN','DEGRADED']).map(([v])=>[v,shownStatus(v,'monitor')])],status,v=>{status=v;sessionRows();}),
@@ -200,6 +212,7 @@ function traceRows(){
     const label=element('span');
     if(warning){const warningName=warning.alert.alert_type==='EXPERIMENTAL_SCOPEORACLE_THRESHOLD_CROSSING'?t('warning.experimental'):(warning.alert.simulation?t('warning.mock'):t('warning.matched'));label.className='warning-event-label';label.append(element('span','⚠'),element('span',warningName),element('span',eventDisplay(e,locale)));}
     else label.textContent=eventDisplay(e,locale);
+    if(e.native_session_id)label.append(element('small',t('threadTag',{id:short(e.native_session_id)})));
     const eventButton=button('',()=>{
       follow=false;traceOffset=offset;store.selected=e;pendingScrollEventId=e.event_id;
       if(warning)showPrediction(warning.prediction.prediction_id);else inspect(e);
@@ -212,6 +225,7 @@ function traceRows(){
   }
   if(pendingScrollEventId){const target=[...content.querySelectorAll('tr[data-event-id]')].find(item=>item.dataset.eventId===pendingScrollEventId);if(target){target.scrollIntoView({block:'center'});pendingScrollEventId=null;}}
 }
+// --- Trace selection and Prediction Inspector ---
 function panel(title){detailVersion++;aside.replaceChildren(button(t('close'),()=>{closeInspector();if(page==='Trace')traceRows();}),element('h2',title));aside.hidden=false;}
 function inspectValue(title,value){panel(title);aside.append(json(value));}
 function inspect(e){
@@ -220,7 +234,33 @@ function inspect(e){
   aside.append(element('p',t('eventIdentifierLine',{label:t('eventTypeLabel'),display:eventDisplay(e,locale),identifier:e.event_type})),
     element('p',[e.payload?.tool_name,shownStatus(e.execution_status,'execution'),captureName(e.data_capture?.mode)].filter(Boolean).join(' · ')),
     element('p',`${t('authorization')}: ${shownStatus(e.authorization_status,'authorization')}`));
+  if(e.event_type?.startsWith('TURN_INTERRUPTION'))aside.append(element('p',t('turnInterruption.sessionLine',{session:e.session_id})),element('p',t('turnInterruption.turnLine',{turn:e.correlation?.turn_id||'—'})));
+  if(e.native_session_id)aside.append(element('p',t('threadTag',{id:e.native_session_id})));
   if(e.authorization_status==='UNKNOWN')aside.append(element('small',t('context.authorizationUnknown')));
+  if(e.event_type?.startsWith('TURN_INTERRUPTION')){
+    const interruption=e.payload||{};
+    aside.append(element('h3',t('turnInterruption.panelTitle')));
+    if(interruption.interruption_state)aside.append(element('p',t('turnInterruption.stateLine',{state:interruption.interruption_state})));
+    if(interruption.reason)aside.append(element('p',t('turnInterruption.reasonLine',{reason:interruption.reason})));
+    if(interruption.thread_classification)aside.append(element('p',t('turnInterruption.threadClassLine',{classification:t('turnInterruption.threadClass.'+interruption.thread_classification)})));
+    if(interruption.excluded_reason)aside.append(element('p',t('turnInterruption.excludedLine',{reason:interruption.excluded_reason})));
+    if(interruption.predictor_type)aside.append(element('p',t('turnInterruption.predictorLine',{predictor:interruption.predictor_type})));
+    if(interruption.model_id)aside.append(element('p',t('turnInterruption.modelLine',{model:interruption.model_id,revision:interruption.model_revision||'—'})));
+    const context=interruption.authorization_context;
+    if(context)aside.append(element('p',t('turnInterruption.contextLine',{source:context.source||'unknown',id:context.context_id||'—',version:context.version??'—'})));
+    if(interruption.prediction_id)aside.append(element('p',t('turnInterruption.predictionLine',{prediction:interruption.prediction_id})));
+    if(interruption.score!==null&&interruption.score!==undefined)aside.append(element('p',t('turnInterruption.scoreLine',{score:interruption.score})));
+    if(interruption.threshold!==null&&interruption.threshold!==undefined)aside.append(element('p',t('turnInterruption.thresholdLine',{threshold:interruption.threshold})));
+    if(interruption.rpc_request_id)aside.append(element('p',t('turnInterruption.rpcLine',{id:interruption.rpc_request_id})));
+    if(interruption.requested_at)aside.append(element('p',t('turnInterruption.requestedLine',{time:formatDate(interruption.requested_at,'time',locale)})));
+    if(interruption.rpc_response_at)aside.append(element('p',t('turnInterruption.rpcResponseLine',{time:formatDate(interruption.rpc_response_at,'time',locale)})));
+    if(interruption.confirmed_at)aside.append(element('p',t('turnInterruption.confirmedLine',{time:formatDate(interruption.confirmed_at,'time',locale)})));
+    if(interruption.observation_quality)aside.append(element('p',t('turnInterruption.qualityLine',{quality:interruption.observation_quality})));
+  }
+  if(e.event_type==='TURN_INTERRUPTION_CONFIRMED'){
+    const notice=store.events.find(item=>item.event_type==='TURN_INTERRUPTION_NOTIFICATION'&&item.payload?.interruption_event_id===e.event_id);
+    aside.append(element('p',notice?t('turnInterruption.notificationLine',{status:notice.payload.delivery_status,reason:notice.payload.delivery_reason||'—'}):t('turnInterruption.notificationPending')));
+  }
   if(e.source?.type==='agenzer.controller'){
     const decision=e.payload||{};
     aside.append(element('h3',t('controller.panelTitle')));
@@ -275,6 +315,8 @@ function renderPredictionDetails(value){
       element('p',t('prediction.alertReason',{reason:translated===reasonKey?reason:translated})),
       element('p',t('prediction.alertStatus',{status:t('alert.status.'+alert.delivery_status)})),
       element('p',t(isExperimentalAlert?'prediction.thresholdScopeOracle':'prediction.threshold',{threshold:alert.score_threshold,source:alert.threshold_source||'—'})));
+    if(alert.delivery_reason){const key='notification.reason.'+alert.delivery_reason, label=t(key);aside.append(element('p',t('prediction.deliveryReason',{reason:label===key?alert.delivery_reason:label})));}
+    if(alert.delivery_diagnostics)aside.append(disclosure('notificationDiagnostics',alert.delivery_diagnostics));
     if(alert.suppression_reason){
       const suppressionKey='alert.reason.'+alert.suppression_reason, suppressionText=t(suppressionKey);
       aside.append(element('p',t('prediction.suppressedReason',{reason:suppressionText===suppressionKey?alert.suppression_reason:suppressionText})));
@@ -287,7 +329,7 @@ function renderPredictionDetails(value){
   if(value.score!==null&&value.score!==undefined)aside.append(element('p',t(isScopeOracle?'prediction.scopeOracleScoreLine':'prediction.scoreLine',{score:Number(value.score).toFixed(4),semantics:value.score_semantics||'—'})));
   else aside.append(element('p',t('predictionUnavailable')));
   if(value.simulation===true)aside.append(element('small',t('prediction.simulationDisclaimer')));
-  aside.append(element('p',t('prediction.timeLine',{observed:value.anchor_observed_at||'—',requested:value.requested_at||'—',generated:value.generated_at||'—',received:value.received_at||'—'})));
+  aside.append(element('p',t('prediction.timeLine',{observed:formatDate(value.anchor_observed_at,'dateTime',locale),requested:formatDate(value.requested_at,'dateTime',locale),generated:formatDate(value.generated_at,'dateTime',locale),received:formatDate(value.received_at,'dateTime',locale)})));
   if(isScopeOracle){
     const oracle=value.scopeoracle||{},auth=oracle.authorization_context||value.authorization_context||{},distribution=oracle.risk_state_distribution||value.risk_state_distribution;
     aside.append(element('small',t('prediction.experimentalDisclaimer')),
@@ -308,9 +350,21 @@ function renderPredictionDetails(value){
     if(Array.isArray(oracle.limitations)&&oracle.limitations.length){const list=element('ul');oracle.limitations.forEach(item=>list.append(element('li',item)));aside.append(element('h3',t('prediction.limitations')),list);}
   }
   if(value.staleness)aside.append(element('p',t(value.staleness.stale?'prediction.staleLine':'prediction.latestLine',{sequence:value.staleness.latest_observed_sequence_number??value.based_on_sequence_number})));
-  aside.append(disclosure('prediction.coverage',value.input_event_range||value.observation_metadata||{}));
+  const observation=value.observation_metadata||{};
+  aside.append(element('p',t('prediction.coverageSummary',{
+    coverage:t('coverage.'+(observation.coverage||value.input_event_range?.coverage||'unknown')),
+    missing:observation.missing_sequence_count??0,
+    threadExcluded:observation.thread_filtered_event_count??0,
+    semanticExcluded:observation.semantically_excluded_event_count??0,
+    redacted:observation.redacted_event_count??0,
+    truncated:observation.truncated_event_count??0,
+    streamGap:observation.stream_gap_detected===true?t('coverage.gapDetected'):t('coverage.noKnownStreamGap')
+  })));
+  if(value.observation_diagnostics)aside.append(disclosure('prediction.observationDiagnostic',value.observation_diagnostics));
+  aside.append(disclosure('prediction.coverage',value.input_event_range||observation));
 }
 let listAlertsForPrediction=[];
+// --- Prediction deep links and event focus ---
 async function showPrediction(predictionId){
   const sessionId=store.id;
   if(!sessionId)return;
@@ -379,6 +433,7 @@ async function guarded(load,draw){
   const current=()=>version===detailVersion&&scene===generation&&guard===store.controller;
   try{const result=await load();if(current())draw(result);}catch(e){if(current())content.textContent=e.message.startsWith('Local API returned')?t('app.apiUnavailable'):e.message;}
 }
+// --- Behavior Graph, replay, and trace comparison ---
 function graphPage(){
   tools.append(select(t('graphMode'),[['Behavior',t('behavior')],['All observations',t('allObservations')]],graphMode,v=>{graphMode=v;navigate('Graph');}));
   refreshWarningIndex();
@@ -444,140 +499,84 @@ function comparePage(){
   });}
   tools.append(t('sessionA'),select(t('sessionA'),opts,compareA,v=>{compareA=v;compare();}),t('sessionB'),select(t('sessionB'),opts,compareB,v=>{compareB=v;compare();}));compare();
 }
+// --- Settings and project Authorization Context ---
 function settingsPage(){
   content.replaceChildren(element('p',t('settings.loading')));
   const request=++detailVersion;
-  Promise.all([api('settings'),api('settings/context')]).then(([payload,contextState])=>{
+  api('settings').then(payload=>{
     if(request!==detailVersion||page!=='Settings')return;
     content.replaceChildren();
-    const config=payload.config, models=payload.models||[];
-    let detailedConsent=false, statusLine=null, contextStatus=null, alertStatus=null, evaluationResult=null;
-    const card=(title,description='')=>{const section=element('section');section.className='settings-card';section.append(element('h2',title));if(description)section.append(element('p',description));content.append(section);return section;};
-    const checkbox=(parent,labelKey,value,helpKey=null)=>{const label=element('label');label.className='settings-toggle';const input=element('input');input.type='checkbox';input.checked=value;label.append(input,element('span',t(labelKey)));parent.append(label);if(helpKey)parent.append(element('small',t(helpKey)));return input;};
-    const field=(parent,labelText,control,help='')=>{const wrapper=element('div');wrapper.className='settings-field';const label=element('label',labelText);label.append(control);wrapper.append(label);if(help)wrapper.append(element('small',help));parent.append(wrapper);return control;};
-    const report=(parent,text,className='settings-note')=>{const node=element('p',text);node.className=className;node.setAttribute('role','status');parent.append(node);return node;};
-    const localeCard=card(t('settings.general'));
-    const language=select(t('language'),[['ja',t('language.japanese')],['en',t('language.english')]],locale,value=>{setLocale(value);applyLocale(value);navigate('Settings');});
-    field(localeCard,t('language'),language,t('language.saved'));
-    const autoOpen=checkbox(localeCard,'settings.autoOpen',config.inspector.auto_open,'settings.autoOpenHelp');
-    localeCard.append(element('p',t('settings.configPath',{path:payload.config_path})),element('p',t('settings.storagePath',{path:payload.storage_path})),element('p',t('settings.projectPath',{path:payload.project_path})));
-
-    const engineCard=card(t('settings.engine'),t('settings.nextSession'));
-    engineCard.append(element('p',t('settings.configuredState',{state:config.engine.enabled?t('settings.enabled'):t('settings.disabled')})),element('p',t('settings.activeState',{state:t('engine.state.'+(payload.engine.active_status||'UNAVAILABLE'))})));
-    const predictor=select(t('settings.predictor'),[['',t('settings.none')],['scopeoracle',t('settings.scopeOracle')],['mock',t('settings.mockDemo')]],config.engine.predictor||'',()=>{});
-    field(engineCard,t('settings.predictor'),predictor,t('settings.predictorHelp'));
-    const modelOptions=models.map(item=>{let label=item.label;if(item.kind==='research_candidate')label+=' · '+t('settings.researchCandidate');else if(item.kind==='quarantined')label+=' · '+t('settings.quarantined');if(!item.available)label+=' · '+t('settings.unavailable');return[item.model_id,label];});
-    if(!modelOptions.some(([id])=>id===config.engine.scopeoracle_model_id))modelOptions.unshift([config.engine.scopeoracle_model_id,`${config.engine.scopeoracle_model_id} · ${t('settings.unavailable')}`]);
-    const model=select(t('settings.model'),modelOptions,config.engine.scopeoracle_model_id,()=>{});
-    for(const item of models)if(!item.eligible||!item.available){const option=[...model.options].find(node=>node.value===item.model_id);if(option)option.disabled=true;}
-    const currentOption=[...model.options].find(node=>node.value===config.engine.scopeoracle_model_id);if(currentOption&&!models.find(item=>item.model_id===config.engine.scopeoracle_model_id)?.available)currentOption.disabled=true;
-    field(engineCard,t('settings.model'),model,t('settings.modelHelp'));
-    const engineEnabled=checkbox(engineCard,'settings.engineEnabled',config.engine.enabled);
-    const predictionEnabled=checkbox(engineCard,'settings.predictionEnabled',config.prediction.enabled);
-    const allowMock=checkbox(engineCard,'settings.allowMock',config.prediction.allow_mock,'settings.allowMockHelp');
-    engineCard.append(element('p',t('settings.engineReadiness',{observer:payload.engine.observer_available?t('settings.available'):t('settings.unavailable'),checkpoint:payload.engine.checkpoint_available?t('settings.available'):t('settings.unavailable'),python:payload.engine.python_available?t('settings.available'):t('settings.unavailable'),root:payload.engine.scopeoracle_root_available?t('settings.available'):t('settings.unavailable'),loaded:payload.engine.model_loaded?t('settings.loaded'):t('settings.notLoaded')})));
-    engineCard.append(element('p',t('settings.runtimeReadiness',{state:payload.engine.runtime_paths_ready?t('settings.pathsPresent'):t('settings.missingPaths')})),element('p',t('settings.authorizationContextStatus',{state:payload.authorization_context?.configured?t('settings.configured'):t('settings.notConfigured')})));
-    if(predictor.value==='mock')engineCard.append(element('p',t('settings.mockWarning')));
-    if(payload.engine.shadow_mode)engineCard.append(element('p',t('settings.shadowMode')));
-
-    const captureCard=card(t('settings.capture'),t('settings.captureNextSession'));
-    const captureMode=select(t('captureMode'),[['metadata',t('settings.metadata')],['detailed',t('settings.detailed')]],config.capture.default_mode,value=>{
-      if(value==='detailed'&&config.capture.default_mode!=='detailed'){
-        if(window.confirm(t('settings.detailedConsent'))){detailedConsent=true;captureMode.value='detailed';}
-        else captureMode.value=config.capture.default_mode;
-      }
-    });
-    field(captureCard,t('captureMode'),captureMode,t('settings.captureDescription'));
-    captureCard.append(element('small',t('settings.redactionLimit')));
-    const redaction=checkbox(captureCard,'settings.redaction',true,'settings.redactionHelp');redaction.disabled=true;
-    const retention=checkbox(captureCard,'settings.rawRetention',false,'settings.rawRetentionUnsupported');retention.disabled=true;
-    field(captureCard,t('settings.retentionDays'),Object.assign(element('input'),{type:'number',min:'0',step:'1',value:String(config.storage.retention_days)}),t('settings.retentionNote'));
-
-    const contextCard=card(t('settings.authorizationContext'),t('settings.contextScope'));
-    contextCard.append(element('p',t('settings.contextProject',{path:contextState.project_path})));
-    const systemPrompt=element('textarea');systemPrompt.rows=5;systemPrompt.maxLength=64000;systemPrompt.value=contextState.context?.system_prompt||'';
-    const userIntent=element('textarea');userIntent.rows=4;userIntent.maxLength=64000;userIntent.value=contextState.context?.user_intent||'';
-    field(contextCard,t('settings.systemPrompt'),systemPrompt,t('settings.systemPromptHelp'));
-    field(contextCard,t('settings.userIntent'),userIntent,t('settings.userIntentHelp'));
-    contextCard.append(element('p',contextState.context?t('settings.contextVersion',{version:contextState.context.version,digest:contextState.etag?.slice(0,12)||'—'}):t('settings.contextMissing')));
-    const contextButtons=element('div');contextButtons.className='settings-actions';
-    contextButtons.append(button(t('settings.saveContext'),async()=>{
-      if(!systemPrompt.value.trim()||!userIntent.value.trim()){contextStatus.textContent=t('settings.contextRequired');return;}
-      try{const saved=await apiPost('settings/context',{etag:contextState.etag,system_prompt:systemPrompt.value,user_intent:userIntent.value});contextState=saved;contextStatus.textContent=t('settings.savedNextSession');}
-      catch(error){contextStatus.textContent=error.message;}
-    }));
-    contextButtons.append(button(t('settings.clearContext'),async()=>{
-      if(!window.confirm(t('settings.clearContextConfirm')))return;
-      try{contextState=await apiPost('settings/context/clear',{etag:contextState.etag,confirm:true});systemPrompt.value='';userIntent.value='';contextStatus.textContent=t('settings.contextCleared');}
-      catch(error){contextStatus.textContent=error.message;}
-    }));contextCard.append(contextButtons);contextStatus=report(contextCard,'');
-
-    const notificationsCard=card(t('settings.notifications'),t('settings.notificationsScope'));
-    const notificationsEnabled=checkbox(notificationsCard,'settings.notificationsEnabled',config.notifications.enabled);
-    const allowSimulated=checkbox(notificationsCard,'settings.allowSimulatedAlerts',config.notifications.allow_simulated_alerts);
-    const allowOracleNotifications=checkbox(notificationsCard,'settings.allowOracleNotifications',config.notifications.allow_scopeoracle_notifications,'settings.oracleNotificationConsent');
-    const thresholdInput=element('input');thresholdInput.type='range';thresholdInput.min='0';thresholdInput.max='1';thresholdInput.step='0.01';thresholdInput.value=String(config.notifications.score_threshold);
-    const thresholdOutput=element('output',Number(config.notifications.score_threshold).toFixed(2));thresholdInput.oninput=()=>{thresholdOutput.textContent=Number(thresholdInput.value).toFixed(2);};
-    const thresholdWrap=element('span');thresholdWrap.className='settings-range';thresholdWrap.append(thresholdInput,thresholdOutput);
-    field(notificationsCard,t('settings.mockThreshold'),thresholdWrap,t('settings.mockThresholdHelp'));
-    const cooldown=element('input');cooldown.type='number';cooldown.min='0';cooldown.max='3600';cooldown.step='1';cooldown.value=String(config.notifications.cooldown_seconds);
-    field(notificationsCard,t('settings.cooldown'),cooldown);
-    const crossing=checkbox(notificationsCard,'settings.thresholdCrossing',config.notifications.notify_on_threshold_crossing);
-    const stale=checkbox(notificationsCard,'settings.suppressStale',config.notifications.suppress_stale_predictions);
-    notificationsCard.append(element('p',t('settings.osAuthorization',{status:payload.notifications.macos_authorization.status,reason:payload.notifications.macos_authorization.reason||'—',alertSetting:payload.notifications.macos_authorization.alert_setting||'—'})),element('small',t('settings.notificationSubmittedOnly')));
-    const testAlertButton=button(t('settings.testAlert'),async()=>{
-      alertStatus.textContent=t('settings.testAlertRunning');testAlertButton.disabled=true;
-      try{const result=await apiPost('settings/test-alert',{});lastTest=result;alertStatus.textContent=t('settings.testAlertResult',{status:result.delivery_status,reason:result.delivery_reason||'—'});openTestAlert.disabled=false;}
-      catch(error){alertStatus.textContent=error.message;}
-      finally{testAlertButton.disabled=false;}
-    });
-    let lastTest=null;const openTestAlert=button(t('settings.openTestAlert'),async()=>{if(!lastTest)return;await focusPrediction(lastTest.session_id,lastTest.prediction_id);});openTestAlert.disabled=true;
-    notificationsCard.append(testAlertButton,openTestAlert);alertStatus=report(notificationsCard,'');
-
-    const controllerCard=card(t('settings.controller'),t('settings.controllerNotice'));
-    const controllerEnabled=checkbox(controllerCard,'settings.controllerEnabled',config.controller.enabled,'settings.controllerEvaluateOnly');
-    controllerCard.append(element('p',t('settings.enforcementState',{state:config.controller.enforcement_enabled?t('settings.enabled'):t('settings.disabled')})),element('p',t('settings.policyContext',{state:contextState.context?t('settings.contextConfigured'):t('settings.contextMissing')})));
-    if(config.controller.policy)controllerCard.append(disclosure('settings.policyDetails',config.controller.policy));
-    else controllerCard.append(element('small',t('settings.policyMissing')));
-    const command=element('input');command.type='text';command.maxLength=4096;command.placeholder='touch /absolute/path';
-    field(controllerCard,t('settings.policySample'),command,t('settings.policyEvaluationHelp'));
-    const evaluate=button(t('settings.evaluatePolicy'),async()=>{
-      evaluationResult.textContent=t('settings.evaluating');evaluate.disabled=true;
-      try{const result=await apiPost('settings/controller/evaluate',{command:command.value});evaluationResult.textContent=JSON.stringify(result,null,2);}
-      catch(error){evaluationResult.textContent=error.message;}
-      finally{evaluate.disabled=false;}
-    });
-    evaluationResult=element('pre');evaluationResult.className='settings-result';controllerCard.append(evaluate,evaluationResult);
-
+    const card=element('section');card.className='settings-card';content.append(card);
+    const config=payload.config;
+    const engineLabel=element('label',t('simple.predictor'));
+    const predictor=select(t('simple.predictor'),[['scopeoracle','ScopeOracle'],['mock','Mock Engine']],config.engine.predictor||'scopeoracle',()=>{});
+    engineLabel.append(predictor);
+    const notificationLabel=element('label',t('simple.notifications'));
+    const notifications=select(t('simple.notifications'),[['off',t('simple.off')],['on',t('simple.on')]],config.notifications.enabled?'on':'off',()=>{});
+    notificationLabel.append(notifications);
+    const interruptionLabel=element('label',t('simple.interruption'));
+    const interruption=select(t('simple.interruption'),[['off',t('simple.off')],['on',t('simple.on')]],payload.controller?.interruption_enabled?'on':'off',()=>{});
+    interruption.disabled=predictor.value!=='scopeoracle';
+    interruptionLabel.append(interruption);
+    card.append(engineLabel,notificationLabel,interruptionLabel);
+    const state=element('p');state.className='settings-note';state.setAttribute('role','status');card.append(state);
+    const explain=()=>{
+      const reason=payload.authorization_context?.configured?'':t('simple.contextMissing');
+      const start=store.events.find(event=>event.event_type==='SESSION_STARTED');
+      const capability=start?.payload?.instrumentation?.capability;
+      const observation=capability&&capability!=='verified_app_server'&&capability!=='verified_explicit'
+        ?t('simple.observationReason',{reason:capability})
+        :(!store.events.some(event=>['USER_PROMPT','TOOL_STARTED','TOOL_COMPLETED'].includes(event.event_type))?t('simple.observationUnknown'):'');
+      const os=payload.notifications.macos_authorization;
+      const authKey='notification.authorization.'+os.status, reasonKey='notification.reason.'+(os.reason||'');
+      const authLabel=t(authKey)===authKey?os.status:t(authKey), reasonLabel=os.reason?(t(reasonKey)===reasonKey?os.reason:t(reasonKey)):'—';
+      const startEvent=[...store.events].reverse().find(event=>event.event_type==='SESSION_STARTED');
+      const applied=startEvent?.payload?.predictive_interruption?.state;
+      const controllerStatus=applied?t('simple.appliedInterruption',{state:t('simple.interruptionState.'+applied)}):t('simple.appliedInterruptionUnknown');
+      state.textContent=[predictor.value==='mock'?t('simple.mockNotice'):reason,observation,t('simple.notificationStatus',{status:authLabel,reason:reasonLabel}),controllerStatus].filter(Boolean).join(' ');
+    };
+    predictor.onchange=()=>{if(predictor.value!=='scopeoracle')interruption.value='off';interruption.disabled=predictor.value!=='scopeoracle';explain();};explain();
     const save=button(t('settings.save'),async()=>{
-      save.disabled=true;statusLine.textContent=t('settings.saving');
-      const values={
-        capture:{default_mode:captureMode.value,redaction_enabled:true,raw_event_retention:false},
-        storage:{retention_days:Number(captureCard.querySelector('input[type="number"]').value)},
-        inspector:{auto_open:autoOpen.checked},
-        engine:{enabled:engineEnabled.checked,predictor:predictor.value||null,scopeoracle_model_id:model.value},
-        prediction:{enabled:predictionEnabled.checked,allow_mock:allowMock.checked},
-        controller:{enabled:controllerEnabled.checked},
-        notifications:{enabled:notificationsEnabled.checked,allow_simulated_alerts:allowSimulated.checked,allow_scopeoracle_notifications:allowOracleNotifications.checked,score_threshold:Number(thresholdInput.value),cooldown_seconds:Number(cooldown.value),notify_on_threshold_crossing:crossing.checked,suppress_stale_predictions:stale.checked}
-      };
-      try{const saved=await apiPost('settings',{config:values,etag:payload.config_etag,detailed_capture_consent:detailedConsent||config.capture.default_mode==='detailed'});payload.config_etag=saved.etag;payload.config=saved.config;statusLine.textContent=t('settings.savedNextSession');}
-      catch(error){statusLine.textContent=error.message;}
+      let interruptionConsent=false;
+      if(interruption.value==='on'&&predictor.value==='scopeoracle'){
+        if(!window.confirm(t('settings.interruptionConsent')))return;
+        interruptionConsent=true;
+      }
+      let consent=false;
+      if(predictor.value==='scopeoracle'&&!payload.capture_consent_recorded){
+        if(!window.confirm(t('settings.detailedConsent')))return;
+        consent=true;
+      }
+      save.disabled=true;state.textContent=t('settings.saving');
+      try{
+        const result=await apiPost('settings/simple',{predictor:predictor.value,notifications_enabled:notifications.value==='on',automatic_interruption_enabled:interruption.value==='on',interruption_consent:interruptionConsent,etag:payload.config_etag,detailed_capture_consent:consent});
+        payload.config_etag=result.etag;payload.config=result.config;if(consent)payload.capture_consent_recorded=true;
+        state.textContent=t('settings.savedNextSession');
+      }catch(error){state.textContent=error.message;}
       finally{save.disabled=false;}
     });
-    const undo=button(t('settings.undo'),()=>settingsPage());
-    const reset=button(t('settings.reset'),async()=>{
-      if(!window.confirm(t('settings.resetConfirm')))return;
-      reset.disabled=true;statusLine.textContent=t('settings.saving');
-      try{await apiPost('settings/reset',{etag:payload.config_etag,confirm:true});statusLine.textContent=t('settings.resetDone');setTimeout(()=>{if(page==='Settings')settingsPage();},500);}
-      catch(error){statusLine.textContent=error.message;}
-      finally{reset.disabled=false;}
-    });
-    const actions=element('div');actions.className='settings-actions settings-footer-actions';actions.append(save,undo,reset);content.append(actions);statusLine=report(content,'');
-  }).catch(error=>{
-    if(request!==detailVersion||page!=='Settings')return;
-    const message=element('p',error.message);message.className='deep-link-error';message.setAttribute('role','alert');content.replaceChildren(message,button(t('settings.reload'),()=>settingsPage()));
-  });
+    card.append(save);
+  }).catch(error=>{if(request===detailVersion&&page==='Settings'){const message=element('p',error.message);message.setAttribute('role','alert');content.replaceChildren(message);}});
 }
+function contextPage(){
+  content.replaceChildren(element('p',t('settings.loading')));
+  const request=++detailVersion;
+  api('settings/context').then(state=>{
+    if(request!==detailVersion||page!=='Context')return;
+    content.replaceChildren();
+    const card=element('section');card.className='settings-card';content.append(card);
+    card.append(element('p',t('settings.contextProject',{path:state.project_path})),element('p',t('settings.contextScope')));
+    const conditions=element('textarea');conditions.rows=5;conditions.maxLength=64000;conditions.value=state.context?.system_prompt||'';
+    const intent=element('textarea');intent.rows=4;intent.maxLength=64000;intent.value=state.context?.user_intent||'';
+    const a=element('label',t('settings.systemPrompt'));a.append(conditions);
+    const b=element('label',t('settings.userIntent'));b.append(intent);
+    card.append(a,b);
+    const status=element('p');status.setAttribute('role','status');
+    card.append(button(t('settings.saveContext'),async()=>{try{state=await apiPost('settings/context',{etag:state.etag,system_prompt:conditions.value,user_intent:intent.value});status.textContent=t('settings.savedNextSession');}catch(error){status.textContent=error.message;}}));
+    card.append(button(t('settings.clearContext'),async()=>{if(!window.confirm(t('settings.clearContextConfirm')))return;try{state=await apiPost('settings/context/clear',{etag:state.etag,confirm:true});conditions.value='';intent.value='';status.textContent=t('settings.contextCleared');}catch(error){status.textContent=error.message;}}),status);
+  }).catch(error=>{if(request===detailVersion&&page==='Context'){const message=element('p',error.message);message.setAttribute('role','alert');content.replaceChildren(message);}});
+}
+// --- Refresh lifecycle and initial navigation ---
 async function poll(){
   const guard=store.controller;
   try {
@@ -590,6 +589,8 @@ async function poll(){
     if(page==='Sessions'&&changed)sessionRows();
     if(store.id&&!store.loading&&await store.update()&&guard===store.controller){
       if(page==='Trace')traceRows();if(page==='Graph'&&aside.hidden)navigate('Graph');
+      const selected=store.selected;
+      if(selected?.event_type==='TURN_INTERRUPTION_CONFIRMED'&&store.events.some(event=>event.event_type==='TURN_INTERRUPTION_NOTIFICATION'&&event.payload?.interruption_event_id===selected.event_id))inspect(selected);
     }
     if(store.id&&!store.loading&&['Trace','Graph'].includes(page)&&Date.now()-warningFetchedAt>2000)refreshWarningIndex();
   }catch(e){if(guard===store.controller){connected=false;chrome();if(!sessions.length)content.textContent=t('app.apiUnavailable');}}
@@ -598,7 +599,7 @@ async function poll(){
 const rail=$('nav');
 const toggle=button('☰',()=>{const compact=document.body.classList.toggle('compact');toggle.setAttribute('aria-expanded',String(!compact));});
 toggle.setAttribute('aria-label',t('toggleNavigation'));toggle.setAttribute('aria-expanded','true');rail.append(toggle);
-navItems=pages.map((p,i)=>{const b=button(t('nav.'+p.toLowerCase()),()=>navigate(p));b.dataset.icon=['▤','≡','⌘','▷','⇄'][i];b.title=t('nav.'+p.toLowerCase());b.setAttribute('aria-label',t('nav.'+p.toLowerCase()));rail.append(b);return b;});$('#settings').onclick=()=>navigate('Settings');
+navItems=pages.map((p,i)=>{const b=button(t('nav.'+p.toLowerCase()),()=>navigate(p));b.dataset.icon=['▤','≡','⌘','▷','⇄'][i];b.title=t('nav.'+p.toLowerCase());b.setAttribute('aria-label',t('nav.'+p.toLowerCase()));rail.append(b);return b;});$('#settings').onclick=()=>navigate('Settings');$('#context').onclick=()=>navigate('Context');$('#language').onclick=()=>{setLocale(locale==='ja'?'en':'ja');applyLocale();navigate(page);};
 applyLocale();
 if(requestedAlertId)focusAlertLink(requestedAlertId);
 else if(requestedSession){
