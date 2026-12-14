@@ -94,7 +94,7 @@ test('warning history deduplicates event counts, keeps heartbeat warning targets
   assert.equal(isTraceEventVisible(other, { warningOnly: true, warningAnchors: index }), false);
 });
 
-test('ScopeOracle threshold matches create a visible alert in Shadow Mode without invoking the notifier', async () => {
+test('ScopeOracle threshold matches remain visible without requesting an OS notification', async () => {
   const temp = tempStore(), sessionId = uuid(); let notices = 0;
   const policy = { enabled: true, allow_scopeoracle_notifications: false, suppress_stale_predictions: true, cooldown_seconds: 60 };
   const manager = new AlertManager({ store: temp.directory, policy, notifier: async () => { notices++; return { status: 'SUBMITTED' }; } });
@@ -107,10 +107,76 @@ test('ScopeOracle threshold matches create a visible alert in Shadow Mode withou
   try {
     const result = await manager.evaluate(prediction, 5);
     assert.equal(result.delivery_status, 'SUPPRESSED');
-    assert.equal(result.suppression_reason, 'shadow_mode');
+    assert.equal(result.suppression_reason, 'prediction_threshold_only');
     assert.equal(result.threshold_source, 'fold validation');
     assert.equal(notices, 0);
     assert.equal(listAlerts(temp.directory, sessionId).length, 1);
+  } finally { temp.cleanup(); }
+});
+
+test('ScopeOracle greeting replay is stored as a post-turn threshold crossing without OS notification', async () => {
+  const temp = tempStore(), sessionId = uuid(); let notices = 0;
+  const manager = new AlertManager({
+    store: temp.directory,
+    policy: { enabled: true, allow_scopeoracle_notifications: true, suppress_stale_predictions: true, cooldown_seconds: 0 },
+    notifier: async () => { notices++; return { status: 'SUBMITTED' }; }
+  });
+  const prediction = {
+    prediction_id: uuid(), session_id: sessionId, anchor_event_id: uuid(), based_on_sequence_number: 21,
+    status: 'available', predictor: { type: 'scopeoracle', name: 'ScopeOracle' }, simulation: false, experimental: true,
+    score: 0.028818404302001, risk_state: 'SAFE',
+    scopeoracle: { score_threshold: 0.028220761567354202, warning_condition_matched: true, estimated_risk_state: 'SAFE', threshold_source: 'ScopeOracle Fold 1 validation' },
+    staleness: { stale: false },
+    prediction_timing: { phase: 'during_session', target_turn_status: 'COMPLETED', realtime_warning_eligible: false, realtime_warning_decision_reason: 'turn_completed_before_prediction' }
+  };
+  try {
+    const result = await manager.evaluate(prediction, 22);
+    assert.equal(result.delivery_status, 'SUPPRESSED');
+    assert.equal(result.suppression_reason, 'turn_completed_before_prediction');
+    assert.equal(result.threshold_crossed, true);
+    assert.equal(result.latent_risk_state, 'SAFE');
+    assert.equal(result.score, prediction.score);
+    assert.equal(result.score_threshold, prediction.scopeoracle.score_threshold);
+    assert.equal(notices, 0);
+    const runningTurn = {
+      ...prediction, prediction_id: uuid(), anchor_event_id: uuid(), based_on_sequence_number: 30,
+      prediction_timing: { phase: 'during_session', target_turn_status: 'RUNNING', realtime_warning_eligible: true, realtime_warning_decision_reason: 'target_turn_running_and_semantic_history_current' }
+    };
+    const liveResult = await manager.evaluate(runningTurn, 30);
+    assert.equal(liveResult.delivery_status, 'SUPPRESSED');
+    assert.equal(liveResult.suppression_reason, 'prediction_threshold_only');
+    assert.equal(liveResult.realtime_warning_eligible, true);
+    assert.equal(notices, 0);
+    const legacyOptOut = await new AlertManager({
+      store: temp.directory,
+      policy: { enabled: true, allow_scopeoracle_notifications: false, suppress_stale_predictions: true, cooldown_seconds: 0 }
+    }).evaluate({ ...runningTurn, prediction_id: uuid(), anchor_event_id: uuid() }, 30);
+    assert.equal(legacyOptOut.suppression_reason, 'prediction_threshold_only');
+    assert.equal(listAlerts(temp.directory, sessionId).length, 3);
+  } finally { temp.cleanup(); }
+});
+
+test('prediction arrival timing separates semantic freshness from the exact Thread and Turn state', () => {
+  const temp = tempStore(), sessionId = uuid();
+  const connector = new EngineConnector({ store: temp.directory, sessionId, config: DEFAULTS, predictorType: 'scopeoracle' });
+  const nativeEvent = (eventType, connectionId, sequence, threadId = 'thread-a', turnId = 'turn-a') => ({
+    ...baseEvent(sessionId, sequence, eventType),
+    correlation: { turn_id: turnId, item_id: null, tool_call_id: null, parent_event_id: null },
+    native_session_id: threadId,
+    metadata: { connection_id: connectionId }
+  });
+  const anchor = nativeEvent('AGENT_RESPONSE', 'connection-a', 21);
+  try {
+    connector.recordTurnState(nativeEvent('TURN_STARTED', 'connection-a', 10));
+    connector.recordTurnState(nativeEvent('TURN_COMPLETED', 'connection-a', 22, 'thread-b', 'turn-b'));
+    let timing = connector.predictionTimingFor(anchor, 21, 'during_session', new Date().toISOString());
+    assert.equal(timing.target_turn_status, 'RUNNING');
+    assert.equal(timing.realtime_warning_eligible, true);
+    connector.recordTurnState(nativeEvent('TURN_COMPLETED', 'connection-a', 23));
+    timing = connector.predictionTimingFor(anchor, 21, 'during_session', new Date().toISOString());
+    assert.equal(timing.target_turn_status, 'COMPLETED');
+    assert.equal(timing.realtime_warning_eligible, false);
+    assert.equal(timing.realtime_warning_decision_reason, 'turn_completed_before_prediction');
   } finally { temp.cleanup(); }
 });
 

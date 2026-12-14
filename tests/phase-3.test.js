@@ -129,19 +129,22 @@ test('prediction and alert histories are session scoped, deduplicated, and remov
   } finally { temp.cleanup(); }
 });
 
-test('alert policy requires a threshold crossing, applies cooldown, and suppresses stale or disallowed simulated alerts', async () => {
+test('prediction threshold crossings remain visible but never trigger OS notifications', async () => {
   const temp = temporaryStore(); const sessionId = randomUUID(); let notices = 0, clock = 1_000;
   const policy = { enabled: true, allow_simulated_alerts: true, score_threshold: 0.7, cooldown_seconds: 60, notify_on_threshold_crossing: true, suppress_stale_predictions: true };
   const manager = new AlertManager({ store: temp.directory, policy, notifier: async () => { notices++; return { status: 'SUBMITTED' }; }, now: () => clock });
   try {
     assert.equal(await manager.evaluate(prediction(sessionId, 1, 0.6), 1), null);
     const crossing = await manager.evaluate(prediction(sessionId, 2, 0.8), 2);
-    assert.equal(crossing.delivery_status, 'SUBMITTED');
-    assert.equal(notices, 1);
+    assert.equal(crossing.delivery_status, 'SUPPRESSED');
+    assert.equal(crossing.suppression_reason, 'prediction_threshold_only');
+    assert.equal(crossing.threshold_crossed, true);
+    assert.equal(crossing.notification_basis, 'confirmed_automatic_interruption_only');
+    assert.equal(notices, 0);
     await manager.evaluate(prediction(sessionId, 3, 0.4), 3);
-    const cooldown = await manager.evaluate(prediction(sessionId, 4, 0.9), 4);
-    assert.equal(cooldown.delivery_status, 'SUPPRESSED');
-    assert.equal(cooldown.suppression_reason, 'cooldown');
+    const nextCrossing = await manager.evaluate(prediction(sessionId, 4, 0.9), 4);
+    assert.equal(nextCrossing.delivery_status, 'SUPPRESSED');
+    assert.equal(nextCrossing.suppression_reason, 'prediction_threshold_only');
     const stalePolicy = new AlertManager({ store: temp.directory, policy: { ...policy, cooldown_seconds: 0 }, notifier: async () => { notices++; return { status: 'SUBMITTED' }; }, now: () => clock + 61_000 });
     await stalePolicy.evaluate(prediction(sessionId, 5, 0.6), 5);
     const stale = await stalePolicy.evaluate(prediction(sessionId, 6, 0.9), 7);
@@ -150,12 +153,12 @@ test('alert policy requires a threshold crossing, applies cooldown, and suppress
     await disallowed.evaluate(prediction(sessionId, 1, 0.6), 1);
     const suppressed = await disallowed.evaluate(prediction(sessionId, 2, 0.9), 2);
     assert.equal(suppressed.suppression_reason, 'simulated_alerts_disabled');
-    assert.equal(notices, 1);
-    const failing = new AlertManager({ store: temp.directory, policy: { ...policy, cooldown_seconds: 0 }, notifier: async () => { throw new Error('injected adapter failure'); }, now: () => clock + 200_000 });
-    await failing.evaluate(prediction(sessionId, 1, 0.6), 1);
-    const failedDelivery = await failing.evaluate(prediction(sessionId, 2, 0.9), 2);
-    assert.equal(failedDelivery.delivery_status, 'FAILED');
-    assert.equal(failedDelivery.delivery_reason, 'notification_adapter_error');
+    const notificationsOff = new AlertManager({ store: temp.directory, policy: { ...policy, enabled: false }, notifier: async () => { notices++; return { status: 'SUBMITTED' }; }, now: () => clock + 200_000 });
+    await notificationsOff.evaluate(prediction(sessionId, 1, 0.6), 1);
+    const off = await notificationsOff.evaluate(prediction(sessionId, 2, 0.9), 2);
+    assert.equal(off.delivery_status, 'SUPPRESSED');
+    assert.equal(off.suppression_reason, 'notifications_disabled');
+    assert.equal(notices, 0);
   } finally { temp.cleanup(); }
 });
 

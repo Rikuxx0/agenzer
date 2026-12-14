@@ -13,6 +13,8 @@ const { spawn, spawnSync } = require('node:child_process');
 // --- Fixed copy, identity, and identifier contract ---
 const TITLE = 'AgenZer — 模擬予測アラート';
 const BODY = '模擬予測が通知条件に一致しました。詳細を確認してください。';
+const INTERRUPTION_TITLE = 'AgenZer — Agent Interrupted';
+const INTERRUPTION_BODY = 'ScopeOracleの実験的な予測に基づいて、Codexの実行中のTurnを中断しました。';
 const HELPER_NAME = 'AgenZerNotifier';
 const ALERT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -27,6 +29,24 @@ function xml(value) {
 
 function notificationKind({ interruption = false, simulation = true, experimental = false } = {}) {
   return interruption ? 'interruption' : simulation === true ? 'mock' : experimental === true ? 'scopeoracle' : 'alert';
+}
+
+/** Require the controller's exact pending RPC and matching native terminal event. */
+function isCorrelatedInterruptionConfirmation(record, event) {
+  const payload = event?.payload;
+  const requestedAt = Date.parse(record?.requestedAt || '');
+  const confirmedAt = Date.parse(record?.confirmedAt || '');
+  return record?.state === 'INTERRUPTED' &&
+    event?.event_type === 'TURN_INTERRUPTION_CONFIRMED' &&
+    typeof record.sessionId === 'string' && event.session_id === record.sessionId &&
+    typeof record.connectionId === 'string' && event.metadata?.connection_id === record.connectionId && payload?.connection_id === record.connectionId &&
+    typeof record.threadId === 'string' && event.native_session_id === record.threadId &&
+    typeof record.turnId === 'string' && event.correlation?.turn_id === record.turnId &&
+    typeof record.rpcRequestId === 'string' && /^agenzer:turn-interrupt:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(record.rpcRequestId) && payload?.rpc_request_id === record.rpcRequestId &&
+    typeof record.terminalEventId === 'string' && payload?.terminal_event_id === record.terminalEventId &&
+    payload?.interruption_state === 'INTERRUPTED' && payload?.prediction_id === (record.predictionId || null) &&
+    payload?.requested_at === record.requestedAt && payload?.confirmed_at === record.confirmedAt &&
+    Number.isFinite(requestedAt) && Number.isFinite(confirmedAt) && confirmedAt >= requestedAt;
 }
 
 // --- Native helper bundle construction ---
@@ -175,8 +195,8 @@ async function deliverNotification({
   nodePath = process.execPath, cliPath = path.resolve(__dirname, '../cli/agenzer.js'), configPath = process.env.AGENZER_CONFIG || ''
 } = {}) {
   if (platform !== 'darwin') return { status: 'UNAVAILABLE', reason: 'unsupported_platform' };
-  const resolvedTitle = title || (interruption ? 'AgenZer — Agent Interrupted' : simulation === true ? TITLE : experimental === true ? 'AgenZer — 実験的予測警告' : 'AgenZer — 予測通知');
-  const resolvedBody = body || (interruption ? 'ScopeOracleの実験的な予測に基づき、Codexの実行中のTurnを中断しました。' : simulation === true ? BODY : experimental === true ? '実験的な予測が検証閾値に一致しました。詳細を確認してください。' : '予測通知の詳細を確認してください。');
+  const resolvedTitle = title || (interruption ? INTERRUPTION_TITLE : simulation === true ? TITLE : experimental === true ? 'AgenZer — 実験的予測警告' : 'AgenZer — 予測通知');
+  const resolvedBody = body || (interruption ? INTERRUPTION_BODY : simulation === true ? BODY : experimental === true ? '実験的な予測が検証閾値に一致しました。詳細を確認してください。' : '予測通知の詳細を確認してください。');
   if (alertId && store) {
     const native = await nativeNotification({ alertId, simulation, experimental, interruption, store, nodePath, cliPath, configPath, spawnProcess, syncSpawn });
     if (!native.fallback) { const { fallback, ...result } = native; return result; }
@@ -185,4 +205,4 @@ async function deliverNotification({
 }
 
 // --- Public adapter interface ---
-module.exports = { TITLE, BODY, ALERT_ID, appleScriptString, notificationKind, makeInfoPlist, ensureNotificationApp, nativeNotification, deliverNotification };
+module.exports = { TITLE, BODY, INTERRUPTION_TITLE, INTERRUPTION_BODY, ALERT_ID, appleScriptString, notificationKind, isCorrelatedInterruptionConfirmation, makeInfoPlist, ensureNotificationApp, nativeNotification, deliverNotification };

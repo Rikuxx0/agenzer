@@ -332,9 +332,11 @@ function renderPredictionDetails(value){
   aside.append(element('p',t('prediction.timeLine',{observed:formatDate(value.anchor_observed_at,'dateTime',locale),requested:formatDate(value.requested_at,'dateTime',locale),generated:formatDate(value.generated_at,'dateTime',locale),received:formatDate(value.received_at,'dateTime',locale)})));
   if(isScopeOracle){
     const oracle=value.scopeoracle||{},auth=oracle.authorization_context||value.authorization_context||{},distribution=oracle.risk_state_distribution||value.risk_state_distribution;
+    const thresholdMatched=oracle.warning_condition_matched===true||alert?.threshold_crossed===true;
     aside.append(element('small',t('prediction.experimentalDisclaimer')),
       element('p',t('prediction.modelIdentity',{model:oracle.model_identity?.model_id||value.predictor?.name||'—',version:oracle.model_identity?.model_revision||value.predictor?.version||'—'})),
-      element('p',t('prediction.riskState',{state:oracle.estimated_risk_state||value.risk_state||'—'})));
+      element('p',t('prediction.riskState',{state:oracle.estimated_risk_state||value.risk_state||'—'})),
+      element('p',t(thresholdMatched?'prediction.thresholdCrossing':'prediction.thresholdNotCrossed')));
     if(distribution)aside.append(disclosure('prediction.stateDistribution',distribution));
     if(value.prediction_horizon)aside.append(element('p',t('prediction.horizon',{horizon:value.prediction_horizon})));
     const threshold=oracle.score_threshold??value.score_threshold;
@@ -344,10 +346,27 @@ function renderPredictionDetails(value){
       element('p',t('prediction.authorizationState',{context:auth.context_id?`${auth.source||'—'} · v${auth.version||'—'} · ${short(auth.context_id)}`:t('prediction.authorizationMissing')})),
       element('p',t('prediction.semanticEvent',{index:oracle.semantic_event_index??value.semantic_event_index??'—',ready:value.semantic_event_ready_at||'—'})),
       element('p',t('prediction.availableAt',{available:value.prediction_available_at||value.received_at||'—',phase:value.prediction_timing?.phase||'—'})));
+    const timing=value.prediction_timing||{},timingReason=timing.realtime_warning_decision_reason||'unknown',timingKey='prediction.realtimeReason.'+timingReason,timingLabel=t(timingKey);
+    aside.append(element('p',t('prediction.realtimeEligibility',{status:timingLabel===timingKey?timingReason:timingLabel})));
     if(oracle.model_artifact_digest||value.model_artifact_digest)aside.append(element('p',t('prediction.artifactDigest',{digest:short(oracle.model_artifact_digest||value.model_artifact_digest)})));
     if(oracle.timing_seconds||value.timing_seconds)aside.append(disclosure('prediction.timing',oracle.timing_seconds||value.timing_seconds));
     if(oracle.input_event_provenance)aside.append(disclosure('prediction.observationProvenance',oracle.input_event_provenance));
     if(Array.isArray(oracle.limitations)&&oracle.limitations.length){const list=element('ul');oracle.limitations.forEach(item=>list.append(element('li',item)));aside.append(element('h3',t('prediction.limitations')),list);}
+  }
+  if(isScopeOracle){
+    const decisionEvents=store.events.filter(event=>event.source?.type==='agenzer.controller'&&event.event_type.startsWith('TURN_INTERRUPTION_')&&event.payload?.prediction_id===value.prediction_id);
+    const confirmation=decisionEvents.find(event=>event.event_type==='TURN_INTERRUPTION_CONFIRMED');
+    const noticeEvents=confirmation?store.events.filter(event=>event.event_type==='TURN_INTERRUPTION_NOTIFICATION'&&event.payload?.interruption_event_id===confirmation.event_id):[];
+    aside.append(element('h3',t('prediction.interruptionHistory')));
+    const start=store.events.find(event=>event.event_type==='SESSION_STARTED');
+    const mode=start?.payload?.predictive_interruption?.state;
+    if(mode)aside.append(element('p',t('prediction.interruptionMode',{state:t('simple.interruptionState.'+mode)})));
+    if(!decisionEvents.length)aside.append(element('p',t('prediction.noInterruptionHistory')));
+    for(const event of [...decisionEvents,...noticeEvents]){
+      const eventLabel=t('eventLabels.'+event.event_type),payload=event.payload||{};
+      const rawDetail=payload.delivery_status?`${t('alert.status.'+payload.delivery_status)}${payload.delivery_reason?' · '+payload.delivery_reason:''}`:(payload.reason||payload.interruption_state||'—');
+      aside.append(element('p',t('prediction.interruptionEvent',{event:eventLabel,detail:rawDetail})));
+    }
   }
   if(value.staleness)aside.append(element('p',t(value.staleness.stale?'prediction.staleLine':'prediction.latestLine',{sequence:value.staleness.latest_observed_sequence_number??value.based_on_sequence_number})));
   const observation=value.observation_metadata||{};
@@ -514,11 +533,12 @@ function settingsPage(){
     const notificationLabel=element('label',t('simple.notifications'));
     const notifications=select(t('simple.notifications'),[['off',t('simple.off')],['on',t('simple.on')]],config.notifications.enabled?'on':'off',()=>{});
     notificationLabel.append(notifications);
+    const notificationHelp=element('small',t('simple.notificationsDescription'));
     const interruptionLabel=element('label',t('simple.interruption'));
     const interruption=select(t('simple.interruption'),[['off',t('simple.off')],['on',t('simple.on')]],payload.controller?.interruption_enabled?'on':'off',()=>{});
     interruption.disabled=predictor.value!=='scopeoracle';
     interruptionLabel.append(interruption);
-    card.append(engineLabel,notificationLabel,interruptionLabel);
+    card.append(engineLabel,notificationLabel,notificationHelp,interruptionLabel);
     const state=element('p');state.className='settings-note';state.setAttribute('role','status');card.append(state);
     const explain=()=>{
       const reason=payload.authorization_context?.configured?'':t('simple.contextMissing');

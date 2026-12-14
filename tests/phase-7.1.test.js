@@ -204,7 +204,9 @@ test('Authorization Context is stored per exact project and Mock test alerts rem
     const testAlert = await request(server, '/api/settings/test-alert', { method: 'POST', origin: server.url.origin, body: {} });
     assert.equal(testAlert.status, 200, JSON.stringify(testAlert.value));
     assert.equal(testAlert.value.simulation, true);
-    assert.equal(testAlert.value.delivery_status, 'CREATED');
+    assert.equal(testAlert.value.delivery_status, 'SUPPRESSED');
+    assert.equal(testAlert.value.delivery_reason, 'notifications_disabled');
+    assert.equal(testAlert.value.notification_requested, false);
     const alerts = listAlerts(storePath, testAlert.value.session_id);
     assert.equal(alerts[0].alert_id, testAlert.value.alert_id);
     assert.equal(alerts[0].simulation, true);

@@ -78,7 +78,7 @@ private final class NotifierApp: NSObject, NSApplicationDelegate, UNUserNotifica
                 }
                 let content = UNMutableNotificationContent()
                 content.title = kind == "interruption" ? "AgenZer — Agent Interrupted" : kind == "mock" ? "AgenZer — 模擬予測アラート" : kind == "scopeoracle" ? "AgenZer — 実験的予測警告" : "AgenZer — 予測通知"
-                content.body = kind == "interruption" ? "ScopeOracleの実験的な予測に基づき、Codexの実行中のTurnを中断しました。" : kind == "mock" ? "模擬予測が通知条件に一致しました。詳細を確認してください。" : kind == "scopeoracle" ? "実験的な予測が検証閾値に一致しました。詳細を確認してください。" : "予測通知の詳細を確認してください。"
+                content.body = kind == "interruption" ? "ScopeOracleの実験的な予測に基づいて、Codexの実行中のTurnを中断しました。" : kind == "mock" ? "模擬予測が通知条件に一致しました。詳細を確認してください。" : kind == "scopeoracle" ? "実験的な予測が検証閾値に一致しました。詳細を確認してください。" : "予測通知の詳細を確認してください。"
                 content.categoryIdentifier = "AGENZER_ALERT"
                 // The alert ID is the only action payload. No event text or auth token is stored.
                 content.userInfo = ["alert_id": alertID]

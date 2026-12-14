@@ -56,6 +56,9 @@ test('App Server frames map a single observed command turn to session scoped eve
   assert.equal(events[4].payload.details.aggregated_output, 'smoke');
   assert.equal(events[4].payload.details.exit_code, 0);
   assert.equal(events[5].correlation.turn_id, turnId);
+  assert.equal(events[3].correlation.tool_call_id, 'item-1', 'command item ID remains the fallback call ID for observed Tool events');
+  assert.equal(events[5].correlation.item_id, 'item-2', 'Agent Message ID remains the item ID');
+  assert.equal(events[5].correlation.tool_call_id, null, 'Agent Message ID is not labelled as a Tool Call ID');
   assert.equal(events[5].payload.details.agent_message, 'smoke');
 });
 

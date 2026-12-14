@@ -35,7 +35,7 @@ const { EngineConnector } = require('../monitor/prediction/connector');
 const { listPredictions, listAlerts, getPrediction, getAlert, appendAlert, deleteSessionRecords, ALERT_ID } = require('../monitor/prediction/storage');
 const { runtimePaths, managedEngineStore, launchEngine, waitForEngine, engineStatus, stopEngine, engineDoctor, scopeOracleEnvironment, registerEngineSessionLease, releaseEngineSessionLease } = require('./engine-manager');
 const { AlertManager } = require('../monitor/prediction/alert-manager');
-const { deliverNotification } = require('../notifications/notification-adapter');
+const { deliverNotification, isCorrelatedInterruptionConfirmation } = require('../notifications/notification-adapter');
 const { buildBehaviorGraph, reconstructObservableState, compareTraces, orderEvents, MAX_GRAPH_EVENTS } = require('../../packages/analysis-core');
 const VERSION = require('../../package.json').version;
 const VERIFIED_APP_SERVER_VERSIONS = new Set(['0.177.3', '0.177.4']);
@@ -230,9 +230,9 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
   let lastInterruptionNoticeAt = 0;
   const sendInterruptionConfirmation = async (record, confirmationEvent) => {
     const policy = runtime.config?.notifications || {};
-    let delivery = { status: 'UNAVAILABLE', reason: 'notifications_disabled' };
+    let delivery = { status: 'SUPPRESSED', reason: 'notifications_disabled' };
     if (record.simulation === true || runtime.predictorType !== 'scopeoracle') delivery = { status: 'SUPPRESSED', reason: 'non_scopeoracle_interruption' };
-    else if (policy.enabled !== true) delivery = { status: 'UNAVAILABLE', reason: 'notifications_disabled' };
+    else if (policy.enabled !== true) delivery = { status: 'SUPPRESSED', reason: 'notifications_disabled' };
     else if (Date.now() - lastInterruptionNoticeAt < (Number(policy.cooldown_seconds) || 0) * 1000) delivery = { status: 'SUPPRESSED', reason: 'cooldown' };
     else {
       // Wait until the confirmed event has reached the session store so a fast click can resolve it.
@@ -294,8 +294,8 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
     event.metadata.connection_id = record.connectionId || null;
     event.source.native_event_id = `turn-interruption:${record.connectionId || 'unknown'}:${record.threadId || 'unknown'}:${record.turnId || 'unknown'}:${record.state}`;
     emit(monitor, event);
-    if (record.state === 'INTERRUPTED' && event.event_type === 'TURN_INTERRUPTION_CONFIRMED') {
-      const noticeKey = record.terminalEventId || `${record.connectionId}:${record.threadId}:${record.turnId}`;
+    if (isCorrelatedInterruptionConfirmation(record, event)) {
+      const noticeKey = `${record.connectionId}:${record.threadId}:${record.turnId}:${record.terminalEventId}`;
       if (interruptionNotices.has(noticeKey)) return;
       interruptionNotices.add(noticeKey);
       void sendInterruptionConfirmation(record, event);
@@ -726,12 +726,9 @@ async function createSettingsTestAlert() {
     score_threshold: threshold, capture_mode: 'metadata', staleness: { stale: false }
   };
   require('../monitor/prediction/storage').appendPrediction(STORE, prediction);
-  const alertManager = new AlertManager({ store: STORE, policy: config.notifications, notifier: alert => deliverNotification({
-    alertId: alert.alert_id, store: STORE, nodePath: process.execPath,
-    cliPath: scriptPath, configPath: configPath()
-  }) });
+  const alertManager = new AlertManager({ store: STORE, policy: config.notifications });
   alertManager.lastScore.set(sessionId, { sequence: anchor.sequence_number - 1, score: threshold > 0 ? threshold - 0.01 : -0.01 });
-  let alert = config.notifications.enabled ? await alertManager.evaluate(prediction, anchor.sequence_number) : null;
+  let alert = await alertManager.evaluate(prediction, anchor.sequence_number);
   if (!alert) {
     alert = {
       alert_id: crypto.randomUUID(), alert_type: 'SIMULATED_THRESHOLD_CROSSING',

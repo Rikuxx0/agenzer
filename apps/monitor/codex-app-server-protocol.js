@@ -54,7 +54,9 @@ function mapAppServerMessage(message, context, direction = 'client_to_server') {
   const emit = (eventType, { threadId = context.nativeSessionId, turnId = null, item = null, details = null, status = 'UNKNOWN', occurredAt = null, nativeEventId = null } = {}) => {
     const itemType = normalizeItemType(item?.type);
     const itemId = stringOrNull(item?.id);
-    const callId = stringOrNull(item?.callId) || itemId;
+    const callId = eventType.startsWith('TOOL_')
+      ? stringOrNull(item?.callId) || (itemType === 'command_execution' ? itemId : null)
+      : null;
     const input = { type: method, params, item: item || undefined };
     const event = {
       schema_version: '0.2.0', event_id: crypto.randomUUID(), session_id: context.sessionId,

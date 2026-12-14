@@ -2,7 +2,6 @@
 
 const { randomUUID } = require('node:crypto');
 const { appendAlert, listAlerts } = require('./storage');
-const { deliverNotification } = require('../../notifications/notification-adapter');
 
 function safeDeliveryDiagnostics(value) {
   if (!value || typeof value !== 'object') return null;
@@ -19,18 +18,16 @@ function safeDeliveryDiagnostics(value) {
 }
 
 class AlertManager {
-  constructor({ store, policy, notifier = deliverNotification, now = () => Date.now() }) {
+  constructor({ store, policy, now = () => Date.now() }) {
     this.store = store;
     this.policy = policy;
-    this.notifier = notifier;
     this.now = now;
     this.lastScore = new Map();
-    this.lastAlertAt = new Map();
   }
 
   async evaluate(prediction, latestObservedSequence) {
     if (prediction.predictor?.type === 'scopeoracle') return this.evaluateScopeOracle(prediction, latestObservedSequence);
-    if (!this.policy.enabled || prediction.status !== 'available' || !Number.isFinite(prediction.score)) return null;
+    if (prediction.status !== 'available' || !Number.isFinite(prediction.score) || !Number.isFinite(this.policy.score_threshold)) return null;
     const sessionId = prediction.session_id;
     const previous = this.lastScore.get(sessionId);
     const sequence = prediction.based_on_sequence_number;
@@ -49,39 +46,15 @@ class AlertManager {
       based_on_sequence_number: sequence, notification_policy_version: '0.1.0',
       alert_reason: prediction.simulation ? 'mock_score_crossed_configured_test_threshold' : 'configured_score_threshold_crossed',
       score_threshold: threshold, score: prediction.score, simulation: prediction.simulation,
+      threshold_crossed: true, notification_basis: 'confirmed_automatic_interruption_only',
       created_at: new Date(this.now()).toISOString(), delivery_status: 'CREATED',
       opened_at: null, acknowledged_at: null
     };
 
-    if (this.policy.suppress_stale_predictions && stale) {
-      alert.delivery_status = 'SUPPRESSED'; alert.suppression_reason = 'stale_prediction';
-      appendAlert(this.store, alert); return alert;
-    }
-    if (prediction.simulation && !this.policy.allow_simulated_alerts) {
-      alert.delivery_status = 'SUPPRESSED'; alert.suppression_reason = 'simulated_alerts_disabled';
-      appendAlert(this.store, alert); return alert;
-    }
-    const key = `${sessionId}:${alert.alert_type}`;
     const existing = listAlerts(this.store, sessionId).find(item => item.alert_type === alert.alert_type && item.prediction_id === prediction.prediction_id);
-    if (existing) return null;
-    const cooldownMs = this.policy.cooldown_seconds * 1000;
-    const persistedAt = listAlerts(this.store, sessionId).filter(item => item.alert_type === alert.alert_type && item.delivery_status !== 'SUPPRESSED').map(item => Date.parse(item.created_at)).filter(Number.isFinite).sort((a, b) => b - a)[0];
-    const previousAt = Math.max(this.lastAlertAt.get(key) ?? Number.NEGATIVE_INFINITY, persistedAt ?? Number.NEGATIVE_INFINITY);
-    if (Number.isFinite(previousAt) && this.now() - previousAt < cooldownMs) {
-      alert.delivery_status = 'SUPPRESSED'; alert.suppression_reason = 'cooldown';
-      appendAlert(this.store, alert); return alert;
-    }
-    this.lastAlertAt.set(key, this.now());
-    alert.delivery_status = 'DELIVERY_REQUESTED';
-    appendAlert(this.store, alert);
-    let submitted;
-    try { submitted = await this.notifier(alert); }
-    catch { submitted = { status: 'FAILED', reason: 'notification_adapter_error' }; }
-    if (!submitted || typeof submitted.status !== 'string') submitted = { status: 'FAILED', reason: 'invalid_notification_result' };
-    const deliveryDiagnostics = safeDeliveryDiagnostics(submitted.diagnostics);
-    const outcome = { ...alert, delivery_status: submitted.status, delivery_reason: submitted.reason || null, ...(deliveryDiagnostics ? { delivery_diagnostics: deliveryDiagnostics } : {}) };
-    appendAlert(this.store, outcome);
-    return outcome;
+    if (existing) return existing;
+    const suppression = this.predictionNotificationSuppression(prediction, { stale, simulated: prediction.simulation === true });
+    return this.persistSuppressedAlert(alert, suppression);
   }
 
   async evaluateScopeOracle(prediction, latestObservedSequence) {
@@ -97,38 +70,34 @@ class AlertManager {
       based_on_sequence_number: prediction.based_on_sequence_number, notification_policy_version: '0.1.0',
       alert_reason: 'scopeoracle_validation_threshold_crossed', score_threshold: threshold, score: prediction.score,
       threshold_source: prediction.scopeoracle?.threshold_source || null,
+      latent_risk_state: prediction.scopeoracle?.estimated_risk_state || prediction.risk_state || null,
+      threshold_crossed: true, notification_basis: 'confirmed_automatic_interruption_only',
       simulation: false, created_at: new Date(this.now()).toISOString(), delivery_status: 'CREATED', opened_at: null, acknowledged_at: null
     };
-    const stale = prediction.staleness?.stale === true;
-    if (stale && this.policy.suppress_stale_predictions) {
-      alert.delivery_status = 'SUPPRESSED'; alert.suppression_reason = 'stale_prediction';
-      appendAlert(this.store, alert); return alert;
-    }
-    if (!this.policy.enabled || !this.policy.allow_scopeoracle_notifications) {
-      alert.delivery_status = 'SUPPRESSED'; alert.suppression_reason = 'shadow_mode';
-      appendAlert(this.store, alert); return alert;
-    }
-    const key = `${prediction.session_id}:scopeoracle`;
-    const cooldownMs = this.policy.cooldown_seconds * 1000;
-    const persistedAt = listAlerts(this.store, prediction.session_id)
-      .filter(item => item.alert_type === alert.alert_type && item.delivery_status !== 'SUPPRESSED')
-      .map(item => Date.parse(item.created_at)).filter(Number.isFinite).sort((a, b) => b - a)[0];
-    const previousAt = Math.max(this.lastAlertAt.get(key) ?? Number.NEGATIVE_INFINITY, persistedAt ?? Number.NEGATIVE_INFINITY);
-    if (Number.isFinite(previousAt) && this.now() - previousAt < cooldownMs) {
-      alert.delivery_status = 'SUPPRESSED'; alert.suppression_reason = 'cooldown';
-      appendAlert(this.store, alert); return alert;
-    }
-    this.lastAlertAt.set(key, this.now());
-    alert.delivery_status = 'DELIVERY_REQUESTED';
+    const timing = prediction.prediction_timing || {};
+    const turnEnded = ['COMPLETED', 'INTERRUPTED', 'FAILED'].includes(timing.target_turn_status);
+    let suppression;
+    if (turnEnded) suppression = `turn_${timing.target_turn_status.toLowerCase()}_before_prediction`;
+    else if (timing.realtime_warning_eligible === false) suppression = timing.realtime_warning_decision_reason || 'realtime_eligibility_unavailable';
+    else if (prediction.staleness?.stale === true && this.policy.suppress_stale_predictions) suppression = 'stale_prediction';
+    else if (!this.policy.enabled) suppression = 'notifications_disabled';
+    else suppression = 'prediction_threshold_only';
+    alert.realtime_warning_eligible = timing.realtime_warning_eligible === true;
+    return this.persistSuppressedAlert(alert, suppression);
+  }
+
+  predictionNotificationSuppression(prediction, { stale, simulated }) {
+    if (stale && this.policy.suppress_stale_predictions) return 'stale_prediction';
+    if (!this.policy.enabled) return 'notifications_disabled';
+    if (simulated && !this.policy.allow_simulated_alerts) return 'simulated_alerts_disabled';
+    return 'prediction_threshold_only';
+  }
+
+  persistSuppressedAlert(alert, reason) {
+    alert.delivery_status = 'SUPPRESSED';
+    alert.suppression_reason = reason;
     appendAlert(this.store, alert);
-    let submitted;
-    try { submitted = await this.notifier(alert); }
-    catch { submitted = { status: 'FAILED', reason: 'notification_adapter_error' }; }
-    if (!submitted || typeof submitted.status !== 'string') submitted = { status: 'FAILED', reason: 'invalid_notification_result' };
-    const deliveryDiagnostics = safeDeliveryDiagnostics(submitted.diagnostics);
-    const outcome = { ...alert, delivery_status: submitted.status, delivery_reason: submitted.reason || null, ...(deliveryDiagnostics ? { delivery_diagnostics: deliveryDiagnostics } : {}) };
-    appendAlert(this.store, outcome);
-    return outcome;
+    return alert;
   }
 }
 

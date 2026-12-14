@@ -12,7 +12,7 @@ const { CodexAppServerAdapter } = require('../apps/monitor/codex-app-server');
 const { DEFAULTS, validateConfig } = require('../apps/cli/config');
 const { publicSettings, resolveSimpleInterruption } = require('../apps/cli/settings-store');
 const { findInterruptionEvent } = require('../apps/cli/agenzer');
-const { notificationKind } = require('../apps/notifications/notification-adapter');
+const { notificationKind, isCorrelatedInterruptionConfirmation, INTERRUPTION_TITLE, INTERRUPTION_BODY } = require('../apps/notifications/notification-adapter');
 const { evaluatePredictionInterruption, isolatedMockTestMode } = require('../apps/monitor/controller/prediction-interruption');
 const ja = require('../apps/debugger/public/i18n/ja.mjs').default;
 const en = require('../apps/debugger/public/i18n/en.mjs').default;
@@ -169,10 +169,13 @@ test('Prediction-driven interruption requires fresh same-turn, user-initiated, f
   };
   const activeTurn = { state: 'RUNNING', userInitiated: true, connectionId, threadId, turnId };
   const options = { prediction, anchorEvent, activeTurn, sessionId, connectionId, contextDigest, predictorType: 'scopeoracle' };
-  assert.deepEqual(evaluatePredictionInterruption(options), {
+  const eligible = evaluatePredictionInterruption(options);
+  assert.deepEqual(eligible, {
     eligible: true, reason: 'scopeoracle_validation_threshold_crossed', threshold: 0.75,
     score: 0.82, predictionId: prediction.prediction_id, experimental: true, simulation: false
   });
+  assert.deepEqual(evaluatePredictionInterruption({ ...options, notificationsEnabled: false }), eligible,
+    'OS notification preference is not an input to controller eligibility');
   assert.equal(evaluatePredictionInterruption({ ...options, activeTurn: { ...activeTurn, threadId: 'other-thread' } }).reason, 'turn_mismatch');
   assert.equal(evaluatePredictionInterruption({ ...options, activeTurn: { ...activeTurn, userInitiated: false } }).reason, 'turn_not_interruption_eligible');
   assert.equal(evaluatePredictionInterruption({ ...options, prediction: { ...prediction, staleness: { stale: true } } }).reason, 'prediction_stale_or_late');
@@ -227,13 +230,48 @@ test('native notification kinds distinguish confirmed interruptions from researc
   assert.equal(notificationKind({ simulation: false, experimental: true }), 'scopeoracle');
 });
 
+test('OS interruption notice requires one correlated controller request and a matching interrupted Turn event', () => {
+  const record = {
+    state: 'INTERRUPTED', sessionId: crypto.randomUUID(), connectionId: 'connection-notify',
+    threadId: 'thread-notify', turnId: 'turn-notify', rpcRequestId: `agenzer:turn-interrupt:${crypto.randomUUID()}`,
+    terminalEventId: crypto.randomUUID(), predictionId: crypto.randomUUID(),
+    requestedAt: '2026-12-14T00:00:00.000Z', confirmedAt: '2026-12-14T00:00:01.000Z'
+  };
+  const event = {
+    event_type: 'TURN_INTERRUPTION_CONFIRMED', event_id: crypto.randomUUID(), session_id: record.sessionId,
+    native_session_id: record.threadId, correlation: { turn_id: record.turnId }, metadata: { connection_id: record.connectionId },
+    payload: {
+      interruption_state: 'INTERRUPTED', connection_id: record.connectionId, rpc_request_id: record.rpcRequestId,
+      terminal_event_id: record.terminalEventId, prediction_id: record.predictionId,
+      requested_at: record.requestedAt, confirmed_at: record.confirmedAt
+    }
+  };
+  assert.equal(isCorrelatedInterruptionConfirmation(record, event), true);
+  assert.equal(isCorrelatedInterruptionConfirmation({ ...record, state: 'INTERRUPT_ACKNOWLEDGED' }, event), false);
+  assert.equal(isCorrelatedInterruptionConfirmation(record, { ...event, event_type: 'TURN_INTERRUPTION_RPC_RESPONSE' }), false);
+  assert.equal(isCorrelatedInterruptionConfirmation(record, { ...event, metadata: { connection_id: 'other-connection' } }), false);
+  assert.equal(isCorrelatedInterruptionConfirmation({ ...record, terminalEventId: crypto.randomUUID() }, event), false);
+  assert.equal(isCorrelatedInterruptionConfirmation({ ...record, rpcRequestId: 'other-rpc' }, event), false);
+  assert.equal(isCorrelatedInterruptionConfirmation({ ...record, rpcRequestId: null }, event), false, 'a manual stop without AgenZer request correlation is not attributed to AgenZer');
+  assert.equal(isCorrelatedInterruptionConfirmation(record, { ...event, payload: { ...event.payload, confirmed_at: '2026-12-13T23:59:59.000Z' } }), false);
+});
+
+test('interruption notification uses the fixed confirmed-interruption copy', () => {
+  assert.equal(INTERRUPTION_TITLE, 'AgenZer — Agent Interrupted');
+  assert.equal(INTERRUPTION_BODY, 'ScopeOracleの実験的な予測に基づいて、Codexの実行中のTurnを中断しました。');
+  const swift = fs.readFileSync(path.join(__dirname, '../apps/notifications/macos-notifier.swift'), 'utf8');
+  assert.ok(swift.includes(INTERRUPTION_TITLE));
+  assert.ok(swift.includes(INTERRUPTION_BODY));
+});
+
 test('Interruption history has aligned Japanese and English labels', () => {
   const keys = [
     'eventLabels.TURN_INTERRUPTED', 'eventLabels.TURN_INTERRUPTION_REQUESTED',
     'eventLabels.TURN_INTERRUPTION_ACKNOWLEDGED', 'eventLabels.TURN_INTERRUPTION_RPC_RESPONSE',
     'eventLabels.TURN_INTERRUPTION_CONFIRMED', 'eventLabels.TURN_INTERRUPTION_ALREADY_COMPLETED',
     'eventLabels.TURN_INTERRUPTION_FAILED', 'eventLabels.TURN_INTERRUPTION_SKIPPED', 'eventLabels.TURN_INTERRUPTION_NOTIFICATION',
-    'eventLabels.TURN_INTERRUPTION_UNAVAILABLE', 'turnInterruption.panelTitle', 'turnInterruption.stateLine'
+    'eventLabels.TURN_INTERRUPTION_UNAVAILABLE', 'turnInterruption.panelTitle', 'turnInterruption.stateLine',
+    'simple.notificationsDescription', 'prediction.thresholdCrossing', 'prediction.interruptionHistory'
   ];
   for (const key of keys) {
     assert.equal(typeof ja[key], 'string', `Japanese label missing: ${key}`);

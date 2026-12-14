@@ -2,7 +2,7 @@
 
 /**
  * Coordinates Engine status, bounded prediction scheduling, result
- * persistence, alerts, and notifications for one session. Input shaping and
+ * persistence, and prediction alert records for one session. Input shaping and
  * response contracts live in connector-contract.js; this class owns the
  * asynchronous queue and its session-local lifecycle state.
  */
@@ -12,7 +12,6 @@ const { requestEngine, engineStatus, readPrivateJson } = require('../../cli/engi
 const { buildPredictionRequest } = require('./event-stream-adapter');
 const { appendPrediction, ALERT_ID } = require('./storage');
 const { AlertManager } = require('./alert-manager');
-const { deliverNotification } = require('../../notifications/notification-adapter');
 const { SCOPEORACLE_EVENT_TYPES, sanitizePersistedEvent, safeReason, scopeOraclePrefix, isolateAppServerThread, validResponse } = require('./connector-contract');
 
 
@@ -45,6 +44,7 @@ class EngineConnector {
     this.latestSequence = 0;
     this.seenIds = new Set();
     this.scheduledAnchorIds = new Set();
+    this.turnStates = new Map();
     this.latestSemanticSequence = 0;
     this.sessionEndedAt = null;
     this.sessionEndSequence = null;
@@ -58,13 +58,7 @@ class EngineConnector {
     this.timer = null;
     this.lastHealthCheck = 0;
     this.status = 'STARTING';
-    this.alertManager = new AlertManager({
-      store, policy: config.notifications,
-      notifier: alert => deliverNotification({
-        alertId: alert.alert_id, simulation: alert.simulation === true, experimental: alert.experimental === true, store, nodePath: process.execPath,
-        cliPath: path.resolve(__dirname, '../../cli/agenzer.js'), configPath: process.env.AGENZER_CONFIG || ''
-      })
-    });
+    this.alertManager = new AlertManager({ store, policy: config.notifications });
     this.requestTimeoutMs = this.predictorType === 'scopeoracle' ? config.engine.scopeoracle_timeout_ms : config.engine.request_timeout_ms;
     this.maxPrefixEvents = config.engine.max_prefix_events;
   }
@@ -148,6 +142,7 @@ class EngineConnector {
     this.latestSequence = event.sequence_number;
     this.seenIds.add(event.event_id);
     this.events.push(event);
+    this.recordTurnState(parsed);
     while (this.events.length > this.maxPrefixEvents) { this.seenIds.delete(this.events.shift().event_id); this.prefixTruncated = true; }
     if (event.event_type === 'AGENT_RESPONSE') this.latestSemanticSequence = event.sequence_number;
     if (this.predictorType === 'scopeoracle') {
@@ -168,6 +163,47 @@ class EngineConnector {
       this.rawPrefixBytes -= removed.bytes;
       this.prefixTruncated = true;
     }
+  }
+
+  recordTurnState(event) {
+    const type = event?.event_type;
+    const state = type === 'TURN_STARTED' ? 'RUNNING' : type === 'TURN_COMPLETED' ? 'COMPLETED' : type === 'TURN_INTERRUPTED' ? 'INTERRUPTED' : type === 'TURN_FAILED' ? 'FAILED' : null;
+    const threadId = event?.native_session_id, turnId = event?.correlation?.turn_id;
+    if (!state || typeof threadId !== 'string' || !threadId || typeof turnId !== 'string' || !turnId) return;
+    const connectionId = event.metadata?.connection_id || '';
+    const key = `${connectionId}\0${threadId}\0${turnId}`;
+    this.turnStates.set(key, {
+      state, event_id: event.event_id, sequence_number: event.sequence_number,
+      observed_at: event.observed_at || null, occurred_at: event.occurred_at || null
+    });
+  }
+
+  predictionTimingFor(anchorEvent, sequence, phase, availableAt) {
+    const connectionId = anchorEvent?.metadata?.connection_id || '';
+    const threadId = anchorEvent?.native_session_id || '';
+    const turnId = anchorEvent?.correlation?.turn_id || '';
+    const turn = threadId && turnId ? this.turnStates.get(`${connectionId}\0${threadId}\0${turnId}`) : null;
+    const semanticAdvanced = this.latestSemanticSequence > sequence;
+    let reason = null;
+    if (turn?.state === 'COMPLETED') reason = 'turn_completed_before_prediction';
+    else if (turn?.state === 'INTERRUPTED') reason = 'turn_interrupted_before_prediction';
+    else if (turn?.state === 'FAILED') reason = 'turn_failed_before_prediction';
+    else if (turn?.state !== 'RUNNING') reason = 'turn_state_unavailable';
+    else if (semanticAdvanced) reason = 'semantic_history_advanced_before_prediction';
+    else if (phase === 'post_session') reason = 'session_ended_before_prediction';
+    const realtimeEligible = reason === null;
+    return {
+      phase,
+      target_turn_status: turn?.state || 'UNKNOWN',
+      target_turn_status_event_id: turn?.event_id || null,
+      target_turn_status_sequence_number: Number.isSafeInteger(turn?.sequence_number) ? turn.sequence_number : null,
+      target_turn_status_observed_at: turn?.observed_at || null,
+      semantic_history_stale: semanticAdvanced,
+      latest_semantic_sequence_number: this.latestSemanticSequence,
+      realtime_warning_eligible: realtimeEligible,
+      realtime_warning_decision_reason: reason || 'target_turn_running_and_semantic_history_current',
+      realtime_warning_evaluated_at: availableAt
+    };
   }
 
   recordUnsupportedMode(anchor) {
@@ -329,8 +365,10 @@ class EngineConnector {
 
   // --- Prediction persistence and downstream alert evaluation ---
   async persistResult(item, response, httpStatus, error) {
+    if (!this.closed) await this.poll();
     const request = item.request;
     const receivedAt = this.now();
+    const anchorEvent = this.rawEvents.find(row => row.event.event_id === request.anchor_event_id)?.event || null;
     let record;
     if (!error && response?.status === 'available' && httpStatus === 200) {
       const observationTime = Date.parse(response.inference_completed_at || response.prediction_available_at || response.received_at || receivedAt);
@@ -351,7 +389,7 @@ class EngineConnector {
         model_artifact_digest: response.scopeoracle?.model_artifact_digest || null,
         input_prefix_digest: response.scopeoracle?.input_prefix_digest || null,
         prediction_timing: {
-          phase: availabilityPhase,
+          ...this.predictionTimingFor(anchorEvent, request.based_on_sequence_number, availabilityPhase, receivedAt),
           session_end_at: this.sessionEndedAt,
           session_end_sequence: this.sessionEndSequence,
           available_before_session_end: availabilityPhase === 'during_session',
@@ -379,13 +417,12 @@ class EngineConnector {
         staleness: { stale: latestForStaleness > request.based_on_sequence_number, latest_observed_sequence_number: latestForStaleness }, observation_metadata: request.observation_metadata,
         semantic_event_ready_at: request.event_prefix.at(-1).observed_at,
         input_compatibility: status,
-        prediction_timing: { phase: this.sessionEndedAt ? 'post_session' : 'during_session', session_end_at: this.sessionEndedAt, session_end_sequence: this.sessionEndSequence, available_before_session_end: false, available_before_next_semantic_event: false },
+        prediction_timing: { ...this.predictionTimingFor(anchorEvent, request.based_on_sequence_number, this.sessionEndedAt ? 'post_session' : 'during_session', receivedAt), session_end_at: this.sessionEndedAt, session_end_sequence: this.sessionEndSequence, available_before_session_end: false, available_before_next_semantic_event: false },
       };
     }
     try {
       appendPrediction(this.store, record);
       if (record.status === 'available') {
-        const anchorEvent = this.rawEvents.find(row => row.event.event_id === record.anchor_event_id)?.event || null;
         if (anchorEvent) Promise.resolve().then(() => this.onPrediction(record, anchorEvent, request)).catch(() => {});
       }
       await this.alertManager.evaluate(record, this.latestSequence);
