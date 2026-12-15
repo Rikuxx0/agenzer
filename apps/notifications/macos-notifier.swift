@@ -48,7 +48,7 @@ private final class NotifierApp: NSObject, NSApplicationDelegate, UNUserNotifica
     func applicationDidFinishLaunching(_ notification: Notification) {
         let arguments = CommandLine.arguments
         guard arguments.count == 5, arguments[1] == "send",
-              validUUID(arguments[2]), validUUID(arguments[3]), ["mock", "scopeoracle", "alert", "interruption"].contains(arguments[4]) else {
+              validUUID(arguments[2]), validUUID(arguments[3]), ["mock", "scopeoracle", "alert", "interruption", "test"].contains(arguments[4]) else {
             // UserNotifications relaunches this short-lived app after an action.
             // Exit after a bounded idle period if the launch had no actionable payload.
             DispatchQueue.main.asyncAfter(deadline: .now() + 30) { NSApp.terminate(nil) }
@@ -77,11 +77,11 @@ private final class NotifierApp: NSObject, NSApplicationDelegate, UNUserNotifica
                     return
                 }
                 let content = UNMutableNotificationContent()
-                content.title = kind == "interruption" ? "AgenZer — Agent Interrupted" : kind == "mock" ? "AgenZer — 模擬予測アラート" : kind == "scopeoracle" ? "AgenZer — 実験的予測警告" : "AgenZer — 予測通知"
-                content.body = kind == "interruption" ? "ScopeOracleの実験的な予測に基づいて、Codexの実行中のTurnを中断しました。" : kind == "mock" ? "模擬予測が通知条件に一致しました。詳細を確認してください。" : kind == "scopeoracle" ? "実験的な予測が検証閾値に一致しました。詳細を確認してください。" : "予測通知の詳細を確認してください。"
+                content.title = kind == "test" ? "AgenZer — Test Notification" : kind == "interruption" ? "AgenZer — Agent Interrupted" : kind == "mock" ? "AgenZer — 模擬予測アラート" : kind == "scopeoracle" ? "AgenZer — 実験的予測警告" : "AgenZer — 予測通知"
+                content.body = kind == "test" ? "macOS notification delivery test." : kind == "interruption" ? "ScopeOracleの実験的な予測に基づいて、Codexの実行中のTurnを中断しました。" : kind == "mock" ? "模擬予測が通知条件に一致しました。詳細を確認してください。" : kind == "scopeoracle" ? "実験的な予測が検証閾値に一致しました。詳細を確認してください。" : "予測通知の詳細を確認してください。"
                 content.categoryIdentifier = "AGENZER_ALERT"
-                // The alert ID is the only action payload. No event text or auth token is stored.
-                content.userInfo = ["alert_id": alertID]
+                // Store only the validated target ID and fixed notification kind; never event text or auth tokens.
+                content.userInfo = ["alert_id": alertID, "notification_kind": kind]
                 let request = UNNotificationRequest(identifier: requestID, content: content, trigger: nil)
                 stage = "submission"
                 try await center.add(request)
@@ -154,16 +154,17 @@ private final class NotifierApp: NSObject, NSApplicationDelegate, UNUserNotifica
     ) {
         let shouldOpen = response.actionIdentifier == UNNotificationDefaultActionIdentifier || response.actionIdentifier == "AGENZER_OPEN_DETAILS"
         let alertID = response.notification.request.content.userInfo["alert_id"] as? String
+        let kind = response.notification.request.content.userInfo["notification_kind"] as? String
         completionHandler()
         guard shouldOpen, let alertID, validUUID(alertID) else { return }
         Task { @MainActor [weak self] in
             guard let self else { return }
-            self.launchCLI(alertID: alertID)
+            self.launchCLI(alertID: alertID, openDebuggerRoot: kind == "test")
             NSApp.terminate(nil)
         }
     }
 
-    private func launchCLI(alertID: String) {
+    private func launchCLI(alertID: String, openDebuggerRoot: Bool = false) {
         guard let info = Bundle.main.infoDictionary,
               let configuredStore = info["AgenZerStoreDirectory"] as? String,
               let nodePath = info["AgenZerNodeExecutable"] as? String,
@@ -178,7 +179,7 @@ private final class NotifierApp: NSObject, NSApplicationDelegate, UNUserNotifica
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: nodePath)
-        process.arguments = [cliPath, "alert", "open", alertID]
+        process.arguments = openDebuggerRoot ? [cliPath] : [cliPath, "alert", "open", alertID]
         var environment = ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory(), "AGENZER_DATA_DIR": expectedStore]
         if let config = info["AgenZerConfigFile"] as? String, !config.isEmpty {
             environment["AGENZER_CONFIG"] = config

@@ -7,7 +7,8 @@
 | Question | Start here |
 | --- | --- |
 | How do I run Codex and inspect a session? | [First session](../README.md#start-a-session) · [Troubleshooting](#troubleshooting) |
-| Why did a threshold crossing appear without a notification? | [Prediction and notification policy](prediction-quality/Policy-Correction-Report.md) · [Negative controls](prediction-quality/Negative-Control-Report.md) |
+| Why did a threshold crossing appear without a notification? | [Current policy and native diagnostics](prediction-quality/Native-Notification-Diagnosis.md) · [Negative controls](prediction-quality/Negative-Control-Report.md) |
+| Where should I start a research review? | [Technical handover](AGENZER_TECHNICAL_RESEARCH_HANDOVER.md) · [Thread freshness](prediction-quality/Thread-Isolated-Freshness-Fix.md) · [Early prediction](prediction-quality/Early-Prediction-Architecture.md) |
 | What has actually been verified? | [Policy verification log](prediction-quality/Verification-Log.md) |
 | Where is the relevant code? | [Architecture](Architecture.md) · [Functions and module boundaries](refactoring/Function-Cluster-Map.md) · [Refactoring history](refactoring/) |
 | How are observations stored? | [Event schema](Event-Schema-Spec.md) · [JSON Schema](../packages/schemas/event.schema.json) |
@@ -28,7 +29,7 @@ The normal Settings path selects Legacy. The Factory candidate is available for 
 | --- | --- |
 | Only lifecycle events or heartbeats | Run `agenzer doctor`. Check the Codex version and session instrumentation. If the Bridge cannot start before the TUI, AgenZer can fall back to lifecycle observation. It does not replay the task. |
 | Tool events but no prediction | Check the saved engine selection, project context, capture mode, Engine readiness and Inspector coverage. Ambiguous, failed or multiple calls can be unsupported. Use `agenzer predictions <session-id>` to inspect records. |
-| Red threshold marker, no banner | Review the interruption history. Delivery requires a confirmed automatic interruption, OS Notifications enabled, cooldown elapsed and macOS permission. Mock and threshold-only events stay local. |
+| Red threshold marker, no banner | Check predictor type, Turn status, freshness and the recorded suppression reason. Use Settings → Send test notification to check the native helper independently. |
 | Interruption recorded, no Inspector opened | Check the delivery result. OS submission does not establish display or click delivery. The AppleScript fallback has no click callback. Use `agenzer inspect <session-id> --event <event-id>` with the confirmation event ID. |
 
 Use `agenzer sessions` for session IDs and `agenzer --help` for advanced commands. `agenzer codex --help` and `agenzer codex --version` go directly to Codex. The explicit `agenzer codex exec --json` path uses the JSON adapter. Hooks require separate configuration and trust in Codex.

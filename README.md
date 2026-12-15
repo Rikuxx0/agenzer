@@ -41,7 +41,7 @@ The Authorization Context belongs to the exact project directory. Missing inputs
 
 **Automatic Interruption (Experimental)** defaults to **OFF**. Enabling it requires ScopeOracle and explicit confirmation. Switching predictors clears the opt-in. An eligible prediction can interrupt a running Turn, including legitimate work. Completed actions and partial side effects remain.
 
-**OS Notifications** controls delivery independently. A threshold crossing stays visible in the Debugger. Only a matching interrupted Turn following AgenZer's automatic request can trigger a prediction-related macOS notification. An RPC response alone is insufficient. A native notification click targets the confirmed event in the Inspector. Display and click delivery depend on macOS permissions and have [separate verification status](docs/prediction-quality/Verification-Log.md).
+**OS Notifications** can send a live ScopeOracle warning even when automatic interruption is off. A separate interruption notice requires a matching interrupted Turn after AgenZer's request. Mock predictions and late results stay local. Use **Settings → Send test notification** to [check macOS delivery](docs/prediction-quality/Native-Notification-Diagnosis.md) independently. OS submission, banner display and click-through are verified separately.
 
 ## Data and limits
 

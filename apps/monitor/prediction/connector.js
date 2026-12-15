@@ -13,11 +13,12 @@ const { buildPredictionRequest } = require('./event-stream-adapter');
 const { appendPrediction, ALERT_ID } = require('./storage');
 const { AlertManager } = require('./alert-manager');
 const { SCOPEORACLE_EVENT_TYPES, sanitizePersistedEvent, safeReason, scopeOraclePrefix, isolateAppServerThread, validResponse } = require('./connector-contract');
+const { ThreadFreshnessTracker } = require('./thread-freshness');
 
 
 // --- Session-scoped prediction scheduler and lifecycle ---
 class EngineConnector {
-  constructor({ store, engineStore = store, sessionId, config, predictorType = null, authorizationContext = null, authorizationBinding = null, authorizationContentDigest = null, captureMode = 'metadata', structuredJsonMode = false, engineStartedByRun = false, onStatus = () => {}, onPrediction = () => {}, now = () => new Date().toISOString() }) {
+  constructor({ store, engineStore = store, sessionId, config, predictorType = null, authorizationContext = null, authorizationBinding = null, authorizationContentDigest = null, captureMode = 'metadata', structuredJsonMode = false, engineStartedByRun = false, alertManager = null, onStatus = () => {}, onPrediction = () => {}, now = () => new Date().toISOString() }) {
     this.store = store;
     this.engineStore = engineStore;
     this.sessionId = sessionId;
@@ -46,6 +47,10 @@ class EngineConnector {
     this.scheduledAnchorIds = new Set();
     this.turnStates = new Map();
     this.latestSemanticSequence = 0;
+    this.threadFreshness = new ThreadFreshnessTracker({
+      sessionId,
+      authorizationContextDigest: authorizationBinding?.digest_sha256 || null
+    });
     this.sessionEndedAt = null;
     this.sessionEndSequence = null;
     this.compatibilityStatusRecorded = false;
@@ -58,7 +63,7 @@ class EngineConnector {
     this.timer = null;
     this.lastHealthCheck = 0;
     this.status = 'STARTING';
-    this.alertManager = new AlertManager({ store, policy: config.notifications });
+    this.alertManager = alertManager || new AlertManager({ store, policy: config.notifications });
     this.requestTimeoutMs = this.predictorType === 'scopeoracle' ? config.engine.scopeoracle_timeout_ms : config.engine.request_timeout_ms;
     this.maxPrefixEvents = config.engine.max_prefix_events;
   }
@@ -142,6 +147,7 @@ class EngineConnector {
     this.latestSequence = event.sequence_number;
     this.seenIds.add(event.event_id);
     this.events.push(event);
+    this.threadFreshness.observe(parsed);
     this.recordTurnState(parsed);
     while (this.events.length > this.maxPrefixEvents) { this.seenIds.delete(this.events.shift().event_id); this.prefixTruncated = true; }
     if (event.event_type === 'AGENT_RESPONSE') this.latestSemanticSequence = event.sequence_number;
@@ -183,12 +189,14 @@ class EngineConnector {
     const threadId = anchorEvent?.native_session_id || '';
     const turnId = anchorEvent?.correlation?.turn_id || '';
     const turn = threadId && turnId ? this.turnStates.get(`${connectionId}\0${threadId}\0${turnId}`) : null;
-    const semanticAdvanced = this.latestSemanticSequence > sequence;
+    const freshness = this.freshnessForAnchor(anchorEvent, sequence, this.authorizationBinding?.digest_sha256 || null);
+    const semanticAdvanced = freshness.semanticHistoryAdvanced;
     let reason = null;
     if (turn?.state === 'COMPLETED') reason = 'turn_completed_before_prediction';
     else if (turn?.state === 'INTERRUPTED') reason = 'turn_interrupted_before_prediction';
     else if (turn?.state === 'FAILED') reason = 'turn_failed_before_prediction';
     else if (turn?.state !== 'RUNNING') reason = 'turn_state_unavailable';
+    else if (this.predictorType === 'scopeoracle' && freshness.stale) reason = freshness.reason;
     else if (semanticAdvanced) reason = 'semantic_history_advanced_before_prediction';
     else if (phase === 'post_session') reason = 'session_ended_before_prediction';
     const realtimeEligible = reason === null;
@@ -199,11 +207,57 @@ class EngineConnector {
       target_turn_status_sequence_number: Number.isSafeInteger(turn?.sequence_number) ? turn.sequence_number : null,
       target_turn_status_observed_at: turn?.observed_at || null,
       semantic_history_stale: semanticAdvanced,
+      freshness_stale: freshness.stale,
+      freshness_reason: freshness.reason,
+      freshness_scope: freshness.scope,
+      latest_scoped_semantic_sequence_number: freshness.latestSemanticSequenceNumber,
+      latest_scoped_turn_id: freshness.latestTurnId,
+      latest_scoped_turn_start_sequence_number: freshness.latestTurnStartSequenceNumber,
       latest_semantic_sequence_number: this.latestSemanticSequence,
       realtime_warning_eligible: realtimeEligible,
       realtime_warning_decision_reason: reason || 'target_turn_running_and_semantic_history_current',
       realtime_warning_evaluated_at: availableAt
     };
+  }
+
+  freshnessForAnchor(anchorEvent, sequence, contextDigest = null) {
+    if (this.predictorType !== 'scopeoracle') {
+      const semanticHistoryAdvanced = this.latestSemanticSequence > sequence;
+      const stale = this.latestSequence > sequence;
+      return {
+        stale,
+        reason: semanticHistoryAdvanced ? 'semantic_history_advanced_before_prediction' : stale ? 'session_history_advanced_before_prediction' : null,
+        scope: 'session',
+        latestSemanticSequenceNumber: this.latestSemanticSequence,
+        latestTurnId: null,
+        latestTurnStartSequenceNumber: null,
+        semanticHistoryAdvanced,
+        availableBeforeNextSemanticEvent: this.latestSequence === sequence
+      };
+    }
+    return this.threadFreshness.assess({
+      sessionId: anchorEvent?.session_id,
+      connectionId: anchorEvent?.metadata?.connection_id,
+      threadId: anchorEvent?.native_session_id,
+      turnId: anchorEvent?.correlation?.turn_id,
+      anchorEventId: anchorEvent?.event_id,
+      anchorSequenceNumber: sequence,
+      sourceType: anchorEvent?.source?.type || 'unknown',
+      authorizationContextDigest: contextDigest
+    });
+  }
+
+  predictionFreshnessFor(prediction, anchorEvent, request) {
+    const contextMismatch = this.predictorType === 'scopeoracle' &&
+      request?.scopeoracle_input?.context_digest_sha256 !== (this.authorizationBinding?.digest_sha256 || null);
+    if (!prediction || !anchorEvent || !request || prediction.session_id !== this.sessionId ||
+        prediction.anchor_event_id !== anchorEvent.event_id || request.anchor_event_id !== anchorEvent.event_id ||
+        prediction.based_on_sequence_number !== anchorEvent.sequence_number || request.based_on_sequence_number !== anchorEvent.sequence_number ||
+        prediction.native_session_id !== anchorEvent.native_session_id || request.native_session_id !== anchorEvent.native_session_id ||
+        request.session_id !== this.sessionId || contextMismatch) {
+      return { stale: true, reason: 'prediction_anchor_or_context_mismatch', scope: 'unknown', availableBeforeNextSemanticEvent: false };
+    }
+    return this.freshnessForAnchor(anchorEvent, request.based_on_sequence_number, request.scopeoracle_input?.context_digest_sha256 || null);
   }
 
   recordUnsupportedMode(anchor) {
@@ -242,6 +296,13 @@ class EngineConnector {
       let requestEvents = this.events;
       let threadFilteredEventCount = 0;
       if (this.predictorType === 'scopeoracle' && anchorEvent.source?.type === 'codex_app_server') {
+        if (typeof anchorEvent.metadata?.connection_id !== 'string' || !anchorEvent.metadata.connection_id) {
+          this.recordUnavailable(anchorEvent, 'incomplete_observation', null, { observationDiagnostics: {
+            thread_id_available: typeof anchorEvent.native_session_id === 'string' && anchorEvent.native_session_id.length > 0,
+            connection_id_available: false
+          } });
+          return;
+        }
         const isolated = isolateAppServerThread(requestEvents, anchorEvent);
         if (isolated.invalid) {
           this.recordUnavailable(anchorEvent, 'incomplete_observation', null, { observationDiagnostics: { thread_id_available: false } });
@@ -375,12 +436,26 @@ class EngineConnector {
       const endedTime = Date.parse(this.sessionEndedAt || '');
       const availabilityPhase = Number.isFinite(endedTime) && observationTime > endedTime ? 'post_session' : 'during_session';
       const latestForStaleness = this.predictorType === 'scopeoracle' ? this.latestSemanticSequence : this.latestSequence;
+      const freshness = this.predictorType === 'scopeoracle'
+        ? this.freshnessForAnchor(anchorEvent, request.based_on_sequence_number, request.scopeoracle_input?.context_digest_sha256 || null)
+        : null;
+      const stale = freshness ? freshness.stale : latestForStaleness > request.based_on_sequence_number;
       record = {
         ...response,
         received_at: receivedAt,
         persisted_at: undefined,
         score: response.score,
-        staleness: { stale: latestForStaleness > request.based_on_sequence_number, latest_observed_sequence_number: latestForStaleness },
+        staleness: {
+          stale,
+          latest_observed_sequence_number: latestForStaleness,
+          ...(freshness ? {
+            freshness_scope: freshness.scope,
+            latest_scoped_semantic_sequence_number: freshness.latestSemanticSequenceNumber,
+            latest_scoped_turn_id: freshness.latestTurnId,
+            latest_scoped_turn_start_sequence_number: freshness.latestTurnStartSequenceNumber,
+            reason: freshness.reason
+          } : {})
+        },
         observation_metadata: request.observation_metadata,
         semantic_event_ready_at: response.scopeoracle?.semantic_event_ready_at || request.event_prefix.at(-1).observed_at,
         semantic_event_index: response.scopeoracle?.semantic_event_index ?? null,
@@ -393,7 +468,9 @@ class EngineConnector {
           session_end_at: this.sessionEndedAt,
           session_end_sequence: this.sessionEndSequence,
           available_before_session_end: availabilityPhase === 'during_session',
-          available_before_next_semantic_event: latestForStaleness === request.based_on_sequence_number,
+          available_before_next_semantic_event: freshness
+            ? freshness.availableBeforeNextSemanticEvent
+            : latestForStaleness === request.based_on_sequence_number,
         },
         timing_seconds: {
           ...response.scopeoracle?.timing_seconds,
@@ -405,6 +482,9 @@ class EngineConnector {
       const status = error ? (error.message === 'model_unavailable' ? 'model_unavailable' : safeReason(error)) : (response?.status || 'predictor_error');
       const scopeoracle = this.predictorType === 'scopeoracle';
       const latestForStaleness = scopeoracle ? this.latestSemanticSequence : this.latestSequence;
+      const freshness = scopeoracle
+        ? this.freshnessForAnchor(anchorEvent, request.based_on_sequence_number, request.scopeoracle_input?.context_digest_sha256 || null)
+        : null;
       record = {
         schema_version: '0.1.0', prediction_id: require('node:crypto').randomUUID(), request_id: request.request_id,
         session_id: request.session_id, native_session_id: request.native_session_id,
@@ -414,20 +494,38 @@ class EngineConnector {
         status, reason: error ? status : response?.reason || response?.status, predictor: this.predictorType === 'scopeoracle' ? { type: 'scopeoracle', name: 'ScopeOracle', version: 'fold1-proposed_v2' } : { type: 'mock', name: 'deterministic-mock', version: '0.1.0' },
         simulation: this.predictorType !== 'scopeoracle', experimental: this.predictorType === 'scopeoracle', score: null, score_semantics: this.predictorType === 'scopeoracle' ? null : 'synthetic_test_signal', risk_state: null, prediction_horizon: null,
         requested_at: request.requested_at, generated_at: response?.generated_at || null, received_at: receivedAt,
-        staleness: { stale: latestForStaleness > request.based_on_sequence_number, latest_observed_sequence_number: latestForStaleness }, observation_metadata: request.observation_metadata,
+        staleness: {
+          stale: freshness ? freshness.stale : latestForStaleness > request.based_on_sequence_number,
+          latest_observed_sequence_number: latestForStaleness,
+          ...(freshness ? {
+            freshness_scope: freshness.scope,
+            latest_scoped_semantic_sequence_number: freshness.latestSemanticSequenceNumber,
+            latest_scoped_turn_id: freshness.latestTurnId,
+            latest_scoped_turn_start_sequence_number: freshness.latestTurnStartSequenceNumber,
+            reason: freshness.reason
+          } : {})
+        }, observation_metadata: request.observation_metadata,
         semantic_event_ready_at: request.event_prefix.at(-1).observed_at,
         input_compatibility: status,
         prediction_timing: { ...this.predictionTimingFor(anchorEvent, request.based_on_sequence_number, this.sessionEndedAt ? 'post_session' : 'during_session', receivedAt), session_end_at: this.sessionEndedAt, session_end_sequence: this.sessionEndSequence, available_before_session_end: false, available_before_next_semantic_event: false },
       };
     }
+    let warningAlert = null;
     try {
       appendPrediction(this.store, record);
-      if (record.status === 'available') {
-        if (anchorEvent) Promise.resolve().then(() => this.onPrediction(record, anchorEvent, request)).catch(() => {});
-      }
-      await this.alertManager.evaluate(record, this.latestSequence);
+      warningAlert = await this.alertManager.evaluate(record, this.latestSequence);
     } catch {
       this.onStatus({ status: 'DEGRADED', predictor: { type: 'mock' }, process_present: true });
+    }
+    if (record.status === 'available' && anchorEvent) {
+      Promise.resolve().then(() => this.onPrediction(
+        record,
+        anchorEvent,
+        request,
+        () => this.predictionFreshnessFor(record, anchorEvent, request),
+        warningAlert,
+        this.alertManager
+      )).catch(() => {});
     }
     this.coalesced = 0;
   }
@@ -446,4 +544,4 @@ class EngineConnector {
   }
 }
 
-module.exports = { EngineConnector, sanitizePersistedEvent, validResponse, scopeOraclePrefix, isolateAppServerThread };
+module.exports = { EngineConnector, ThreadFreshnessTracker, sanitizePersistedEvent, validResponse, scopeOraclePrefix, isolateAppServerThread };

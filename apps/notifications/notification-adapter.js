@@ -13,6 +13,8 @@ const { spawn, spawnSync } = require('node:child_process');
 // --- Fixed copy, identity, and identifier contract ---
 const TITLE = 'AgenZer — 模擬予測アラート';
 const BODY = '模擬予測が通知条件に一致しました。詳細を確認してください。';
+const TEST_TITLE = 'AgenZer — Test Notification';
+const TEST_BODY = 'macOS notification delivery test.';
 const INTERRUPTION_TITLE = 'AgenZer — Agent Interrupted';
 const INTERRUPTION_BODY = 'ScopeOracleの実験的な予測に基づいて、Codexの実行中のTurnを中断しました。';
 const HELPER_NAME = 'AgenZerNotifier';
@@ -27,8 +29,8 @@ function xml(value) {
   return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 }
 
-function notificationKind({ interruption = false, simulation = true, experimental = false } = {}) {
-  return interruption ? 'interruption' : simulation === true ? 'mock' : experimental === true ? 'scopeoracle' : 'alert';
+function notificationKind({ testNotification = false, interruption = false, simulation = true, experimental = false } = {}) {
+  return testNotification ? 'test' : interruption ? 'interruption' : simulation === true ? 'mock' : experimental === true ? 'scopeoracle' : 'alert';
 }
 
 /** Require the controller's exact pending RPC and matching native terminal event. */
@@ -133,22 +135,22 @@ function waitForExit(child, timeoutMs) {
 
 // --- Native helper request lifecycle ---
 /** Sends one sanitized notification request and waits for its bounded result record. */
-async function nativeNotification({ alertId, simulation = true, experimental = false, interruption = false, store, nodePath, cliPath, configPath, spawnProcess = spawn, syncSpawn = spawnSync, timeoutMs = 12_000 } = {}) {
-  if (!ALERT_ID.test(alertId || '')) return { status: 'FAILED', reason: 'invalid_alert_id', fallback: false };
+async function nativeNotification({ alertId, simulation = true, experimental = false, interruption = false, testNotification = false, store, nodePath, cliPath, configPath, spawnProcess = spawn, syncSpawn = spawnSync, timeoutMs = 12_000 } = {}) {
+  if (!ALERT_ID.test(alertId || '')) return { status: 'FAILED', reason: 'invalid_alert_id', fallback: false, helper_launched: false };
   let app;
   try { app = ensureNotificationApp({ store, nodePath, cliPath, configPath, spawnProcess: syncSpawn }); }
-  catch { return { status: 'FALLBACK', reason: 'native_helper_unavailable', fallback: true }; }
+  catch { return { status: 'FALLBACK', reason: 'native_helper_unavailable', fallback: true, helper_launched: false }; }
 
   const requestId = crypto.randomUUID();
-  const alertKind = notificationKind({ interruption, simulation, experimental });
+  const alertKind = notificationKind({ testNotification, interruption, simulation, experimental });
   const resultFile = path.join(app.requests, `${requestId}.json`);
   const child = spawnProcess('/usr/bin/open', ['-n', app.appPath, '--args', 'send', alertId, requestId, alertKind], {
     shell: false, detached: false, stdio: 'ignore',
     env: { PATH: '/usr/bin:/bin', HOME: process.env.HOME || '' }
   });
   const launched = await waitForExit(child, 5_000);
-  if (launched.reason === 'launch_timeout') return { status: 'UNCONFIRMED', reason: 'native_helper_launch_unconfirmed', fallback: false };
-  if (launched.code !== 0) return { status: 'FALLBACK', reason: launched.reason || 'native_helper_launch_failed', fallback: true };
+  if (launched.reason === 'launch_timeout') return { status: 'UNCONFIRMED', reason: 'native_helper_launch_unconfirmed', fallback: false, helper_launched: null };
+  if (launched.code !== 0) return { status: 'FALLBACK', reason: launched.reason || 'native_helper_launch_failed', fallback: true, helper_launched: false };
 
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -158,17 +160,19 @@ async function nativeNotification({ alertId, simulation = true, experimental = f
       const result = JSON.parse(fs.readFileSync(resultFile, 'utf8'));
       fs.unlinkSync(resultFile);
       const diagnostics = Object.fromEntries(Object.entries(result).filter(([key]) => key.includes('authorization_status') || key.includes('alert_setting') || key.startsWith('bundle_') || key.startsWith('process_') || key === 'launch_services_registered' || key.startsWith('error_') || key === 'request_authorization_granted'));
-      if (result.status === 'UNAVAILABLE' && ['authorization_denied', 'authorization_not_determined', 'authorization_not_granted'].includes(result.reason)) return { status: 'UNAVAILABLE', reason: result.reason, diagnostics, fallback: false };
+      if (result.status === 'UNAVAILABLE' && ['authorization_denied', 'authorization_not_determined', 'authorization_not_granted'].includes(result.reason)) return { status: 'UNAVAILABLE', reason: result.reason, diagnostics, fallback: false, helper_launched: true };
       if (result.status === 'FAILED' && /^user_notification_(authorization|submission)_UNErrorDomain_1$/.test(result.reason || '')) {
         const denied = [result.before_authorization_status, result.after_authorization_status, result.error_authorization_status].includes('denied');
-        return { status: 'UNAVAILABLE', reason: denied ? 'authorization_denied' : 'authorization_not_granted', diagnostics, fallback: false };
+        return { status: 'UNAVAILABLE', reason: denied ? 'authorization_denied' : 'authorization_not_granted', diagnostics, fallback: false, helper_launched: true };
       }
-      if (result.status === 'SUBMITTED') return { status: 'SUBMITTED', reason: null, diagnostics, fallback: false };
-      return { status: result.status === 'FAILED' ? 'FAILED' : 'UNCONFIRMED', reason: result.reason || 'notification_result_unconfirmed', diagnostics, fallback: false };
+      if (result.status === 'SUBMITTED') return { status: 'SUBMITTED', reason: null, diagnostics, fallback: false, helper_launched: true };
+      return { status: result.status === 'FAILED' ? 'FAILED' : 'UNCONFIRMED', reason: result.reason || 'notification_result_unconfirmed', diagnostics, fallback: false, helper_launched: true };
     } catch (error) { if (error.code !== 'ENOENT') return { status: 'FAILED', reason: 'invalid_native_result', fallback: false }; }
     await new Promise(resolve => setTimeout(resolve, 100));
   }
-  return { status: 'UNCONFIRMED', reason: 'native_submission_unconfirmed', fallback: false };
+  // LaunchServices accepting `open` does not prove that the helper ran. A
+  // helper-written result record is the evidence used for a confirmed launch.
+  return { status: 'UNCONFIRMED', reason: 'native_submission_unconfirmed', fallback: false, helper_launched: null };
 }
 
 // --- Existing platform fallback and public delivery entrypoint ---
@@ -191,18 +195,36 @@ function scriptNotification({ platform, title, body, executable, spawnProcess })
 async function deliverNotification({
   platform = process.platform, title = null, body = null, executable = '/usr/bin/osascript',
   spawnProcess = spawn, syncSpawn = spawnSync, alertId = null, store = null,
-  simulation = true, experimental = false, interruption = false,
+  simulation = true, experimental = false, interruption = false, testNotification = false, nativeOnly = false,
   nodePath = process.execPath, cliPath = path.resolve(__dirname, '../cli/agenzer.js'), configPath = process.env.AGENZER_CONFIG || ''
 } = {}) {
   if (platform !== 'darwin') return { status: 'UNAVAILABLE', reason: 'unsupported_platform' };
-  const resolvedTitle = title || (interruption ? INTERRUPTION_TITLE : simulation === true ? TITLE : experimental === true ? 'AgenZer — 実験的予測警告' : 'AgenZer — 予測通知');
-  const resolvedBody = body || (interruption ? INTERRUPTION_BODY : simulation === true ? BODY : experimental === true ? '実験的な予測が検証閾値に一致しました。詳細を確認してください。' : '予測通知の詳細を確認してください。');
+  const resolvedTitle = title || (testNotification ? TEST_TITLE : interruption ? INTERRUPTION_TITLE : simulation === true ? TITLE : experimental === true ? 'AgenZer — 実験的予測警告' : 'AgenZer — 予測通知');
+  const resolvedBody = body || (testNotification ? TEST_BODY : interruption ? INTERRUPTION_BODY : simulation === true ? BODY : experimental === true ? '実験的な予測が検証閾値に一致しました。詳細を確認してください。' : '予測通知の詳細を確認してください。');
   if (alertId && store) {
-    const native = await nativeNotification({ alertId, simulation, experimental, interruption, store, nodePath, cliPath, configPath, spawnProcess, syncSpawn });
-    if (!native.fallback) { const { fallback, ...result } = native; return result; }
+    const native = await nativeNotification({ alertId, simulation, experimental, interruption, testNotification, store, nodePath, cliPath, configPath, spawnProcess, syncSpawn });
+    if (nativeOnly) {
+      const { fallback, helper_launched: helperLaunched, ...result } = native;
+      return { ...result, status: fallback ? 'UNAVAILABLE' : result.status, native_helper_launched: helperLaunched };
+    }
+    if (!native.fallback) { const { fallback, helper_launched, ...result } = native; return result; }
   }
+  if (nativeOnly) return { status: 'UNAVAILABLE', reason: 'native_helper_unavailable', native_helper_launched: false };
   return scriptNotification({ platform, title: resolvedTitle, body: resolvedBody, executable, spawnProcess });
 }
 
+/** Sends a one-shot, non-prediction diagnostic through UserNotifications only. */
+function deliverTestNotification(options = {}) {
+  return deliverNotification({
+    ...options,
+    alertId: crypto.randomUUID(),
+    simulation: false,
+    experimental: false,
+    interruption: false,
+    testNotification: true,
+    nativeOnly: true
+  });
+}
+
 // --- Public adapter interface ---
-module.exports = { TITLE, BODY, INTERRUPTION_TITLE, INTERRUPTION_BODY, ALERT_ID, appleScriptString, notificationKind, isCorrelatedInterruptionConfirmation, makeInfoPlist, ensureNotificationApp, nativeNotification, deliverNotification };
+module.exports = { TITLE, BODY, TEST_TITLE, TEST_BODY, INTERRUPTION_TITLE, INTERRUPTION_BODY, ALERT_ID, appleScriptString, notificationKind, isCorrelatedInterruptionConfirmation, makeInfoPlist, ensureNotificationApp, nativeNotification, deliverNotification, deliverTestNotification };

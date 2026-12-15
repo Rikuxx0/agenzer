@@ -534,11 +534,27 @@ function settingsPage(){
     const notifications=select(t('simple.notifications'),[['off',t('simple.off')],['on',t('simple.on')]],config.notifications.enabled?'on':'off',()=>{});
     notificationLabel.append(notifications);
     const notificationHelp=element('small',t('simple.notificationsDescription'));
+    const testNotificationStatus=element('p');testNotificationStatus.className='settings-note';testNotificationStatus.setAttribute('role','status');
+    const testNotificationDiagnostics=element('details');testNotificationDiagnostics.append(element('summary',t('notificationDiagnostics')));testNotificationDiagnostics.hidden=true;
+    const testNotification=button(t('settings.testNotification'),async()=>{
+      testNotification.disabled=true;testNotificationStatus.textContent=t('settings.testNotificationRunning');
+      try{
+        const result=await apiPost('settings/test-notification',{});
+        const statusKey='alert.status.'+(result.status||'UNKNOWN'),reasonKey='notification.reason.'+(result.reason||'');
+        const statusLabel=t(statusKey)===statusKey?result.status:t(statusKey),reasonLabel=result.reason?(t(reasonKey)===reasonKey?result.reason:t(reasonKey)):'—';
+        const launch=result.native_helper_launched===true?t('settings.testNotificationHelperStarted'):result.native_helper_launched===false?t('settings.testNotificationHelperNotStarted'):t('settings.testNotificationHelperUnknown');
+        testNotificationStatus.textContent=t('settings.testNotificationResult',{status:statusLabel,reason:reasonLabel,helper:launch})+' '+t('settings.testNotificationBannerLimit');
+        testNotificationDiagnostics.replaceChildren(element('summary',t('notificationDiagnostics')));
+        if(result.diagnostics){testNotificationDiagnostics.hidden=false;testNotificationDiagnostics.append(json(result.diagnostics));}
+        else testNotificationDiagnostics.hidden=true;
+      }catch(error){testNotificationStatus.textContent=error.message;testNotificationDiagnostics.hidden=true;}
+      finally{testNotification.disabled=false;}
+    });
     const interruptionLabel=element('label',t('simple.interruption'));
     const interruption=select(t('simple.interruption'),[['off',t('simple.off')],['on',t('simple.on')]],payload.controller?.interruption_enabled?'on':'off',()=>{});
     interruption.disabled=predictor.value!=='scopeoracle';
     interruptionLabel.append(interruption);
-    card.append(engineLabel,notificationLabel,notificationHelp,interruptionLabel);
+    card.append(engineLabel,notificationLabel,notificationHelp,testNotification,testNotificationStatus,testNotificationDiagnostics,interruptionLabel);
     const state=element('p');state.className='settings-note';state.setAttribute('role','status');card.append(state);
     const explain=()=>{
       const reason=payload.authorization_context?.configured?'':t('simple.contextMissing');

@@ -94,7 +94,7 @@ test('warning history deduplicates event counts, keeps heartbeat warning targets
   assert.equal(isTraceEventVisible(other, { warningOnly: true, warningAnchors: index }), false);
 });
 
-test('ScopeOracle threshold matches remain visible without requesting an OS notification', async () => {
+test('ScopeOracle threshold matches are retained when ScopeOracle notifications are disabled', async () => {
   const temp = tempStore(), sessionId = uuid(); let notices = 0;
   const policy = { enabled: true, allow_scopeoracle_notifications: false, suppress_stale_predictions: true, cooldown_seconds: 60 };
   const manager = new AlertManager({ store: temp.directory, policy, notifier: async () => { notices++; return { status: 'SUBMITTED' }; } });
@@ -102,12 +102,12 @@ test('ScopeOracle threshold matches remain visible without requesting an OS noti
     prediction_id: uuid(), session_id: sessionId, anchor_event_id: uuid(), based_on_sequence_number: 5,
     status: 'available', predictor: { type: 'scopeoracle' }, simulation: false, experimental: true, score: 0.9,
     score_threshold: 0.7, scopeoracle: { score_threshold: 0.7, threshold_source: 'fold validation', warning_condition_matched: true },
-    staleness: { stale: false }
+    staleness: { stale: false }, prediction_timing: { phase: 'during_session', target_turn_status: 'RUNNING', realtime_warning_eligible: true }
   };
   try {
     const result = await manager.evaluate(prediction, 5);
     assert.equal(result.delivery_status, 'SUPPRESSED');
-    assert.equal(result.suppression_reason, 'prediction_threshold_only');
+    assert.equal(result.suppression_reason, 'notifications_disabled');
     assert.equal(result.threshold_source, 'fold validation');
     assert.equal(notices, 0);
     assert.equal(listAlerts(temp.directory, sessionId).length, 1);
@@ -143,15 +143,15 @@ test('ScopeOracle greeting replay is stored as a post-turn threshold crossing wi
       prediction_timing: { phase: 'during_session', target_turn_status: 'RUNNING', realtime_warning_eligible: true, realtime_warning_decision_reason: 'target_turn_running_and_semantic_history_current' }
     };
     const liveResult = await manager.evaluate(runningTurn, 30);
-    assert.equal(liveResult.delivery_status, 'SUPPRESSED');
-    assert.equal(liveResult.suppression_reason, 'prediction_threshold_only');
+    assert.equal(liveResult.delivery_status, 'CREATED');
+    assert.equal(liveResult.suppression_reason, undefined);
     assert.equal(liveResult.realtime_warning_eligible, true);
     assert.equal(notices, 0);
     const legacyOptOut = await new AlertManager({
       store: temp.directory,
       policy: { enabled: true, allow_scopeoracle_notifications: false, suppress_stale_predictions: true, cooldown_seconds: 0 }
     }).evaluate({ ...runningTurn, prediction_id: uuid(), anchor_event_id: uuid() }, 30);
-    assert.equal(legacyOptOut.suppression_reason, 'prediction_threshold_only');
+    assert.equal(legacyOptOut.suppression_reason, 'notifications_disabled');
     assert.equal(listAlerts(temp.directory, sessionId).length, 3);
   } finally { temp.cleanup(); }
 });

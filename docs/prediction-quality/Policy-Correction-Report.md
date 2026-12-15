@@ -1,5 +1,7 @@
 # Prediction and Alert Policy Correction
 
+> Historical report. See the [current dual notification policy](Native-Notification-Diagnosis.md) for live warnings and confirmed interruptions.
+
 ## Scope
 
 This change separates research predictions, controller decisions, and OS notification delivery. It does not change ScopeOracle weights, checkpoints, validation thresholds, authorization contexts, or the Runtime Controller eligibility rules. Existing prediction and alert records are retained.

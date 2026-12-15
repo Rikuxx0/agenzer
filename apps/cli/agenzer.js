@@ -34,8 +34,8 @@ const { summarizeSession } = require('../monitor/session-status');
 const { EngineConnector } = require('../monitor/prediction/connector');
 const { listPredictions, listAlerts, getPrediction, getAlert, appendAlert, deleteSessionRecords, ALERT_ID } = require('../monitor/prediction/storage');
 const { runtimePaths, managedEngineStore, launchEngine, waitForEngine, engineStatus, stopEngine, engineDoctor, scopeOracleEnvironment, registerEngineSessionLease, releaseEngineSessionLease } = require('./engine-manager');
-const { AlertManager } = require('../monitor/prediction/alert-manager');
-const { deliverNotification, isCorrelatedInterruptionConfirmation } = require('../notifications/notification-adapter');
+const { AlertManager, evaluateRealtimeWarningEligibility, safeDeliveryDiagnostics } = require('../monitor/prediction/alert-manager');
+const { deliverNotification, deliverTestNotification, isCorrelatedInterruptionConfirmation } = require('../notifications/notification-adapter');
 const { buildBehaviorGraph, reconstructObservableState, compareTraces, orderEvents, MAX_GRAPH_EVENTS } = require('../../packages/analysis-core');
 const VERSION = require('../../package.json').version;
 const VERIFIED_APP_SERVER_VERSIONS = new Set(['0.177.3', '0.177.4']);
@@ -199,6 +199,8 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
   launcherAgentVersion = agentVersion;
   ensureStore();
   const sessionId = runtime.sessionId || crypto.randomUUID();
+  const alertManager = new AlertManager({ store: STORE, policy: runtime.config?.notifications || {} });
+  const pendingPredictionWarnings = new Map();
   const logPath = path.join(STORE, `${sessionId}.jsonl`);
   let appServerMode = runtime.instrumentationMode === 'app-server' || runtime.instrumentationMode === 'auto';
   let structuredJsonMode = appServerMode || (runtime.instrumentationMode === 'exec-json') || (args[0] === 'exec' && args.includes('--json'));
@@ -227,13 +229,47 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
   const controllerEnabled = runtime.config?.controller?.enabled === true;
   const interruptionEnabled = runtime.config?.controller?.interruption_enabled === true && runtime.config?.controller?.enforcement_enabled !== true && (runtime.predictorType === 'scopeoracle' || isolatedMockTestMode(process.env, process.cwd(), STORE));
   const interruptionNotices = new Set();
-  let lastInterruptionNoticeAt = 0;
+  const suppressPendingWarning = (predictionId, reason) => {
+    const pending = pendingPredictionWarnings.get(predictionId);
+    if (!pending) return;
+    pendingPredictionWarnings.delete(predictionId);
+    alertManager.suppressWarning(pending.alert, reason);
+  };
+  const deliverPendingWarning = (predictionId, activeTurn, freshness) => {
+    const pending = pendingPredictionWarnings.get(predictionId);
+    if (!pending) return;
+    pendingPredictionWarnings.delete(predictionId);
+    const eligibility = evaluateRealtimeWarningEligibility({
+      prediction: pending.prediction, anchorEvent: pending.anchorEvent, activeTurn,
+      sessionId, connectionId: pending.connectionId, freshness,
+      shadowMode: runtime.predictorType === 'scopeoracle' && runtime.config?.controller?.enforcement_enabled !== true
+    });
+    void alertManager.deliverScopeOracleWarning(pending.alert, pending.prediction, eligibility, alert => deliverNotification({
+      alertId: alert.alert_id, store: STORE, nodePath: process.execPath,
+      cliPath: scriptPath, configPath: configPath(), simulation: false, experimental: true
+    }));
+  };
+  const settlePendingWarningForInterruption = record => {
+    if (!record?.predictionId || !pendingPredictionWarnings.has(record.predictionId)) return;
+    if (record.state === 'INTERRUPTED') {
+      suppressPendingWarning(record.predictionId, 'interruption_confirmation_notification_sent');
+      return;
+    }
+    if (!['INTERRUPT_FAILED', 'ALREADY_COMPLETED', 'UNKNOWN'].includes(record.state)) return;
+    const pending = pendingPredictionWarnings.get(record.predictionId);
+    const activeTurn = appServerRuntime?.getTurnState({ sessionId, connectionId: record.connectionId, threadId: record.threadId, turnId: record.turnId });
+    const freshness = pending?.recheckFreshness?.() || null;
+    if (!activeTurn || activeTurn.state !== 'RUNNING') {
+      suppressPendingWarning(record.predictionId, activeTurn?.state === 'COMPLETED' ? 'turn_completed_before_notification' : 'turn_not_running');
+      return;
+    }
+    deliverPendingWarning(record.predictionId, activeTurn, freshness);
+  };
   const sendInterruptionConfirmation = async (record, confirmationEvent) => {
     const policy = runtime.config?.notifications || {};
     let delivery = { status: 'SUPPRESSED', reason: 'notifications_disabled' };
     if (record.simulation === true || runtime.predictorType !== 'scopeoracle') delivery = { status: 'SUPPRESSED', reason: 'non_scopeoracle_interruption' };
-    else if (policy.enabled !== true) delivery = { status: 'SUPPRESSED', reason: 'notifications_disabled' };
-    else if (Date.now() - lastInterruptionNoticeAt < (Number(policy.cooldown_seconds) || 0) * 1000) delivery = { status: 'SUPPRESSED', reason: 'cooldown' };
+    else if (policy.enabled !== true || policy.allow_scopeoracle_notifications !== true) delivery = { status: 'SUPPRESSED', reason: 'notifications_disabled' };
     else {
       // Wait until the confirmed event has reached the session store so a fast click can resolve it.
       let persisted = false;
@@ -244,13 +280,16 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
       }
       if (!persisted) delivery = { status: 'UNCONFIRMED', reason: 'interruption_event_persistence_unconfirmed' };
       else {
-        lastInterruptionNoticeAt = Date.now();
-        try {
-          delivery = await deliverNotification({
-            alertId: confirmationEvent.event_id, store: STORE, nodePath: process.execPath,
-            cliPath: scriptPath, configPath: configPath(), simulation: false, experimental: true, interruption: true
-          });
-        } catch { delivery = { status: 'FAILED', reason: 'notification_adapter_failed' }; }
+        const suppression = alertManager.reserveNotification(record.predictionId || null, 'interruption');
+        if (suppression) delivery = { status: 'SUPPRESSED', reason: suppression };
+        else {
+          try {
+            delivery = await deliverNotification({
+              alertId: confirmationEvent.event_id, store: STORE, nodePath: process.execPath,
+              cliPath: scriptPath, configPath: configPath(), simulation: false, experimental: true, interruption: true
+            });
+          } catch { delivery = { status: 'FAILED', reason: 'notification_adapter_failed' }; }
+        }
       }
     }
     const result = makeEvent(sessionId, 0, 'TURN_INTERRUPTION_NOTIFICATION', {
@@ -298,32 +337,85 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
       const noticeKey = `${record.connectionId}:${record.threadId}:${record.turnId}:${record.terminalEventId}`;
       if (interruptionNotices.has(noticeKey)) return;
       interruptionNotices.add(noticeKey);
+      settlePendingWarningForInterruption(record);
       void sendInterruptionConfirmation(record, event);
+    } else {
+      settlePendingWarningForInterruption(record);
     }
   };
   const testMode = isolatedMockTestMode(process.env, process.cwd(), STORE);
   const createConnector = mode => {
     if (!runtime.predictionEnabled || !runtime.engineEnabled) return null;
     try {
-      return new EngineConnector({ store: STORE, engineStore: runtime.engineStore || STORE, sessionId, config: runtime.config, predictorType: runtime.predictorType, authorizationContext: runtime.authorizationContext?.context || null, authorizationBinding: runtime.authorizationContext?.binding || runtime.authorizationContext || null, authorizationContentDigest: runtime.authorizationContext?.contentDigest || null, captureMode, structuredJsonMode: mode, engineStartedByRun: Boolean(runtime.engineLease?.started), onStatus: onEngineStatus, onPrediction: (prediction, anchorEvent) => {
-        if (!interruptionEnabled || !appServerRuntime || !anchorEvent) return;
+      return new EngineConnector({ store: STORE, engineStore: runtime.engineStore || STORE, sessionId, config: runtime.config, predictorType: runtime.predictorType, authorizationContext: runtime.authorizationContext?.context || null, authorizationBinding: runtime.authorizationContext?.binding || runtime.authorizationContext || null, authorizationContentDigest: runtime.authorizationContext?.contentDigest || null, captureMode, structuredJsonMode: mode, engineStartedByRun: Boolean(runtime.engineLease?.started), alertManager, onStatus: onEngineStatus, onPrediction: async (prediction, anchorEvent, request, recheckFreshness, warningAlert, sessionAlertManager = alertManager) => {
+        if (!anchorEvent) return;
         const connectionId = anchorEvent.metadata?.connection_id;
         const threadId = anchorEvent.native_session_id;
         const turnId = anchorEvent.correlation?.turn_id;
-        const activeTurn = appServerRuntime.getTurnState({ sessionId, connectionId, threadId, turnId });
-        const evaluation = evaluatePredictionInterruption({
-          prediction, anchorEvent, activeTurn, sessionId, connectionId,
+        const freshness = typeof recheckFreshness === 'function' ? recheckFreshness() : null;
+        const decisionPrediction = freshness ? {
+          ...prediction,
+          staleness: { ...prediction.staleness, stale: freshness.stale },
+          prediction_timing: {
+            ...prediction.prediction_timing,
+            available_before_next_semantic_event: freshness.availableBeforeNextSemanticEvent
+          }
+        } : { ...prediction, staleness: { ...prediction.staleness, stale: true } };
+        const activeTurn = appServerRuntime?.getTurnState({ sessionId, connectionId, threadId, turnId }) || null;
+        let warningEligibility = evaluateRealtimeWarningEligibility({
+          prediction: decisionPrediction, anchorEvent, activeTurn, sessionId, connectionId, freshness,
+          shadowMode: runtime.predictorType === 'scopeoracle' && runtime.config?.controller?.enforcement_enabled !== true
+        });
+        if (!appServerRuntime && warningEligibility.eligible) warningEligibility = { eligible: false, reason: 'app_server_unavailable' };
+        else if (!appServerObservationComplete && warningEligibility.eligible) warningEligibility = { eligible: false, reason: 'bridge_observation_incomplete' };
+
+        const evaluation = appServerRuntime ? evaluatePredictionInterruption({
+          prediction: decisionPrediction, anchorEvent, activeTurn, sessionId, connectionId,
           contextDigest: runtime.authorizationContext?.binding?.digest_sha256 || null,
           predictorType: runtime.predictorType,
           mockThreshold: runtime.config?.notifications?.score_threshold,
           isolatedTest: testMode
-        });
-        const checkedEvaluation = !appServerObservationComplete && evaluation.eligible
-          ? { eligible: false, reason: 'bridge_observation_incomplete' }
-          : evaluation;
+        }) : { eligible: false, reason: 'app_server_unavailable' };
+        let checkedEvaluation = evaluation;
+        if (!freshness) checkedEvaluation = { eligible: false, reason: 'prediction_freshness_unavailable' };
+        else if (!appServerObservationComplete && evaluation.eligible) checkedEvaluation = { eligible: false, reason: 'bridge_observation_incomplete' };
+
+        const warningReady = runtime.predictorType === 'scopeoracle' && warningAlert?.alert_type === 'EXPERIMENTAL_SCOPEORACLE_THRESHOLD_CROSSING' && warningAlert.delivery_status === 'CREATED';
+        const sendWarning = () => sessionAlertManager.deliverScopeOracleWarning(warningAlert, decisionPrediction, warningEligibility, alert => deliverNotification({
+          alertId: alert.alert_id, store: STORE, nodePath: process.execPath,
+          cliPath: scriptPath, configPath: configPath(), simulation: false, experimental: true
+        }));
+
+        if (warningReady && !warningEligibility.eligible) await sessionAlertManager.suppressWarning(warningAlert, warningEligibility.reason);
         const riskMatched = runtime.predictorType === 'scopeoracle'
           ? prediction.scopeoracle?.warning_condition_matched === true
           : runtime.predictorType === 'mock' && testMode && Number.isFinite(prediction.score) && prediction.score >= runtime.config?.notifications?.score_threshold;
+
+        if (warningReady && warningEligibility.eligible && interruptionEnabled && checkedEvaluation.eligible && appServerRuntime) {
+          pendingPredictionWarnings.set(prediction.prediction_id, {
+            alert: warningAlert, prediction: decisionPrediction, anchorEvent, connectionId,
+            recheckFreshness
+          });
+          const record = appServerRuntime.requestTurnInterrupt({
+            sessionId, connectionId, threadId, turnId, reason: checkedEvaluation.reason,
+            predictionId: checkedEvaluation.predictionId, score: checkedEvaluation.score, threshold: checkedEvaluation.threshold,
+            observationQuality: prediction.observation_metadata?.coverage || 'unknown', simulation: checkedEvaluation.simulation
+          });
+          if (record.state !== 'INTERRUPT_REQUESTED' || record.predictionId !== prediction.prediction_id) {
+            if (record.state !== 'INTERRUPT_REQUESTED') recordTurnInterruption(record);
+            if (pendingPredictionWarnings.has(prediction.prediction_id)) {
+              const latestTurn = appServerRuntime.getTurnState({ sessionId, connectionId, threadId, turnId });
+              if (latestTurn.state === 'RUNNING') deliverPendingWarning(prediction.prediction_id, latestTurn, recheckFreshness?.() || null);
+              else suppressPendingWarning(prediction.prediction_id, latestTurn.state === 'COMPLETED' ? 'turn_completed_before_notification' : 'turn_not_running');
+            }
+          }
+          return;
+        }
+
+        // Prediction warnings are an independent path: Automatic Interruption can be off and
+        // notification preference never changes the Controller's eligibility decision.
+        if (warningReady && warningEligibility.eligible) await sendWarning();
+        if (!interruptionEnabled || !appServerRuntime) return;
         if (!checkedEvaluation.eligible) {
           if (riskMatched && prediction.session_id === sessionId && threadId && turnId) {
             const skipped = controllerEvent(sessionId, 'TURN_INTERRUPTION_SKIPPED', { threadId, turnId, payload: {
@@ -742,6 +834,16 @@ async function createSettingsTestAlert() {
   }
   return { session_id: sessionId, event_id: anchor.event_id, prediction_id: predictionId, alert_id: alert.alert_id, delivery_status: alert.delivery_status, delivery_reason: alert.delivery_reason || alert.suppression_reason || null, notification_requested: alert.delivery_status === 'DELIVERY_REQUESTED' || ['SUBMITTED', 'UNAVAILABLE', 'UNCONFIRMED', 'FAILED'].includes(alert.delivery_status), simulation: true };
 }
+async function sendSettingsTestNotification() {
+  ensureStore();
+  const result = await deliverTestNotification({ store: STORE, nodePath: process.execPath, cliPath: scriptPath, configPath: configPath() });
+  return {
+    status: result.status || 'UNKNOWN', reason: result.reason || null,
+    native_helper_launched: result.native_helper_launched ?? null,
+    diagnostics: safeDeliveryDiagnostics(result.diagnostics),
+    banner_displayed: false, click_verified: false
+  };
+}
 /**
  * Serve the same-user local Debugger API and static UI. API authorization and
  * bounded JSON parsing are delegated to api-security.js; this function owns
@@ -858,6 +960,14 @@ function serveUi(targetSession = null, targetOptions = {}) {
         if (Object.keys(body).length) throw new SettingsError('test alert does not accept input fields');
         sendApiJson(res, 200, await createSettingsTestAlert());
       } catch (error) { sendApiJson(res, error.statusCode || 400, { error: error.message || 'test_alert_failed' }); }
+      return;
+    }
+    if (url.pathname === '/api/settings/test-notification' && req.method === 'POST') {
+      try {
+        const body = await readApiJson(req, 1024);
+        if (Object.keys(body).length) throw new SettingsError('test notification does not accept input fields');
+        sendApiJson(res, 200, await sendSettingsTestNotification());
+      } catch (error) { sendApiJson(res, error.statusCode || 400, { error: error.message || 'test_notification_failed' }); }
       return;
     }
     // Session, prediction, alert, and analysis read APIs.

@@ -9,7 +9,7 @@ const { EventEmitter } = require('node:events');
 const { spawnSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { indexWarningAnchors, isHeartbeat, isTraceEventVisible, isWarningNode } = require('../apps/debugger/public/risk-view.mjs');
-const { makeInfoPlist, ensureNotificationApp, nativeNotification, deliverNotification } = require('../apps/notifications/notification-adapter');
+const { makeInfoPlist, ensureNotificationApp, nativeNotification, deliverNotification, deliverTestNotification, TEST_TITLE, TEST_BODY } = require('../apps/notifications/notification-adapter');
 const { safeDeliveryDiagnostics } = require('../apps/monitor/prediction/alert-manager');
 const ja = require('../apps/debugger/public/i18n/ja.mjs').default;
 const en = require('../apps/debugger/public/i18n/en.mjs').default;
@@ -71,7 +71,7 @@ test('graph warning styling matches only the exact anchor event node', () => {
 });
 
 test('Phase 3.1 and Phase 7.3 diagnostic labels are bilingual', () => {
-  for (const key of ['warning.mock','warning.matched','warningOnly','showMonitorEvents','warning.count','deepLink.missingEvent','deepLink.deletedAlert','prediction.warningExplanation','prediction.coverageSummary','coverage.available_prefix','threadTag','notificationDiagnostics','notification.authorization.denied','notification.reason.authorization_denied','eventLabels.ENGINE_STATUS','prediction.compatibility.lossless_single_command_app_server']) {
+  for (const key of ['warning.mock','warning.matched','warningOnly','showMonitorEvents','warning.count','deepLink.missingEvent','deepLink.deletedAlert','prediction.warningExplanation','prediction.coverageSummary','coverage.available_prefix','threadTag','notificationDiagnostics','notification.authorization.denied','notification.reason.authorization_denied','settings.testNotification','settings.testNotificationRunning','settings.testNotificationResult','settings.testNotificationBannerLimit','eventLabels.ENGINE_STATUS','prediction.compatibility.lossless_single_command_app_server']) {
     assert.ok(ja[key], `Japanese key ${key}`);
     assert.ok(en[key], `English key ${key}`);
   }
@@ -127,6 +127,85 @@ test('native notification payload carries only a validated alert ID and returns 
     assert.equal(value.status, 'SUBMITTED');
     const invalid = await nativeNotification({ alertId: 'bad id', store, spawnProcess: () => { throw Error('should not spawn'); } });
     assert.equal(invalid.reason, 'invalid_alert_id');
+  } finally { fs.rmSync(store, { recursive: true, force: true }); }
+});
+
+test('Settings diagnostic sends the fixed test notification through Native Helper only', async t => {
+  if (process.platform !== 'darwin') return t.skip('macOS native notification helper');
+  const store = fs.mkdtempSync(path.join(os.tmpdir(), 'agenzer-native-test-notification-'));
+  try {
+    const result = await deliverTestNotification({
+      store, nodePath: process.execPath, cliPath: path.resolve(__dirname, '../apps/cli/agenzer.js'),
+      syncSpawn: (command, args) => {
+        const output = command === '/usr/bin/swiftc' ? args[args.indexOf('-o') + 1] : null;
+        if (output) fs.writeFileSync(output, 'synthetic binary', { mode: 0o700 });
+        return { status: 0, error: null };
+      },
+      spawnProcess: (command, args, options) => {
+        assert.equal(command, '/usr/bin/open');assert.equal(options.shell, false);
+        assert.match(args.at(-3), /^[0-9a-f-]{36}$/i);
+        assert.match(args.at(-2), /^[0-9a-f-]{36}$/i);
+        assert.equal(args.at(-1), 'test');
+        const child = new EventEmitter(), requestId = args.at(-2);
+        setImmediate(() => {
+          fs.writeFileSync(path.join(store, 'notifications', 'requests', `${requestId}.json`), JSON.stringify({
+            status: 'SUBMITTED', before_authorization_status: 'authorized', after_authorization_status: 'authorized',
+            after_alert_setting: 'enabled', bundle_identifier: 'com.agenzer.local-notification-helper',
+            bundle_executable: 'AgenZerNotifier', launch_services_registered: 'true'
+          }));
+          child.emit('exit', 0);
+        });
+        return child;
+      }
+    });
+    assert.equal(result.status, 'SUBMITTED');
+    assert.equal(result.native_helper_launched, true);
+    assert.equal(result.diagnostics.after_authorization_status, 'authorized');
+    assert.equal(TEST_TITLE, 'AgenZer — Test Notification');
+    assert.equal(TEST_BODY, 'macOS notification delivery test.');
+    const swift = fs.readFileSync(path.join(__dirname, '../apps/notifications/macos-notifier.swift'), 'utf8');
+    assert.ok(swift.includes(TEST_TITLE));assert.ok(swift.includes(TEST_BODY));
+    assert.match(swift, /launchCLI\(alertID: alertID, openDebuggerRoot: kind == "test"\)/);
+  } finally { fs.rmSync(store, { recursive: true, force: true }); }
+});
+
+test('LaunchServices acceptance without a helper result does not claim confirmed helper startup', async t => {
+  if (process.platform !== 'darwin') return t.skip('macOS native notification helper');
+  const store = fs.mkdtempSync(path.join(os.tmpdir(), 'agenzer-native-launch-unconfirmed-'));
+  try {
+    const result = await nativeNotification({
+      alertId: randomUUID(), store, nodePath: process.execPath,
+      cliPath: path.resolve(__dirname, '../apps/cli/agenzer.js'), timeoutMs: 5,
+      syncSpawn: (command, args) => {
+        const output = command === '/usr/bin/swiftc' ? args[args.indexOf('-o') + 1] : null;
+        if (output) fs.writeFileSync(output, 'synthetic binary', { mode: 0o700 });
+        return { status: 0, error: null };
+      },
+      spawnProcess: () => {
+        const child = new EventEmitter();
+        setImmediate(() => child.emit('exit', 0));
+        return child;
+      }
+    });
+    assert.equal(result.status, 'UNCONFIRMED');
+    assert.equal(result.reason, 'native_submission_unconfirmed');
+    assert.equal(result.helper_launched, null);
+  } finally { fs.rmSync(store, { recursive: true, force: true }); }
+});
+
+test('Native-only diagnostic reports helper preparation failure without using osascript', async t => {
+  if (process.platform !== 'darwin') return t.skip('macOS native notification helper');
+  const store = fs.mkdtempSync(path.join(os.tmpdir(), 'agenzer-native-test-failure-'));
+  let scripts = 0;
+  try {
+    const result = await deliverTestNotification({
+      store, syncSpawn: () => ({ status: 1, error: new Error('synthetic build failure') }),
+      spawnProcess: command => { if (command === '/usr/bin/osascript') scripts++; throw new Error('unexpected spawn'); }
+    });
+    assert.equal(result.status, 'UNAVAILABLE');
+    assert.equal(result.reason, 'native_helper_unavailable');
+    assert.equal(result.native_helper_launched, false);
+    assert.equal(scripts, 0);
   } finally { fs.rmSync(store, { recursive: true, force: true }); }
 });
 

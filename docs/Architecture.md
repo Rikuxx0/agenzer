@@ -19,8 +19,9 @@ flowchart LR
   Connector --> Alerts[Alert Manager]
   Alerts -->|threshold history| Store
   Bridge -->|matching interrupted Turn| CLI
-  CLI -->|confirmed automatic interruption and delivery enabled| Notify[Notification Adapter]
-  Notify -->|native click with confirmation event ID| CLI
+  CLI -->|eligible live warning or confirmed interruption| Notify[Notification Adapter]
+  Debugger -->|explicit test via Settings API| CLI
+  Notify -->|native click with alert ID, event ID or test kind| CLI
   CLI --> Debugger[Authenticated Local Debugger]
   Debugger --> Store
   Debugger --> CLI
@@ -37,7 +38,7 @@ flowchart LR
 - **Runtime Controller (`apps/monitor/controller`)** checks whether a prediction is eligible to become an experimental interruption candidate, matches session/connection/thread/turn/context, requests interruption, confirms lifecycle outcome, and records audit facts. Automatic interruption remains disabled by default.
 - **Engine (`apps/engine`)** validates the request contract, routes to Mock or ScopeOracle, and returns a prediction. ScopeOracle mathematical code and checkpoint formats are versioned research artifacts.
 - **Debugger (`apps/debugger/public`)** reads authenticated local API data and renders sessions, trace, graph, replay, settings, and inspector state. Notification/deep-link IDs select a session/event/prediction through this same API.
-- **Alert Manager** saves threshold crossings for the Debugger. The CLI checks interruption confirmation, duplicate events, notification preference and cooldown before calling the [notification adapter](../apps/notifications/notification-adapter.js). macOS controls delivery. The AppleScript fallback cannot handle clicks. See the [notification policy and correlation limits](prediction-quality/Policy-Correction-Report.md).
+- **Alert Manager** records threshold crossings and manages cooldown and duplicate suppression. The CLI rechecks the active Turn and Thread freshness for live warnings and correlates interruption requests with terminal events for interruption notices. The [adapter](../apps/notifications/notification-adapter.js) also handles explicit Settings diagnostics through the native helper alone. The AppleScript fallback cannot handle clicks. See [delivery and diagnostics](prediction-quality/Native-Notification-Diagnosis.md).
 - **Factory (`apps/factory`)** adapts the existing ScopeJudge dataset, trains/evaluates candidates, audits artifacts, and updates the model registry. It is an offline research path, not a runtime authorization component.
 
 ## Safety invariants

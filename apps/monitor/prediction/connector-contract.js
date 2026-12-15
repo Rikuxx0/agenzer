@@ -25,6 +25,11 @@ function sanitizePersistedEvent(event, sessionId) {
     native_session_id: event.native_session_id || null,
     agent: { type: event.agent?.type || 'unknown' },
     source: { type: source.type || 'unknown' },
+    metadata: {
+      ...(typeof event.metadata?.connection_id === 'string' && event.metadata.connection_id.length <= 256
+        ? { connection_id: event.metadata.connection_id }
+        : {})
+    },
     correlation: {
       turn_id: correlation.turn_id || null,
       tool_call_id: correlation.tool_call_id || null,
@@ -81,10 +86,17 @@ function isolateAppServerThread(events, anchorEvent) {
   if (anchorEvent?.source?.type !== 'codex_app_server') return { events, excludedEvents: 0, invalid: false };
   const threadId = anchorEvent.native_session_id;
   if (typeof threadId !== 'string' || !threadId) return { events: [], excludedEvents: 0, invalid: true };
+  const connectionId = anchorEvent.metadata?.connection_id;
   const filtered = [];
   let excludedEvents = 0;
   for (const event of events) {
-    if (event?.event_type === 'SESSION_STARTED' || event?.source?.type !== 'codex_app_server' || event.native_session_id === threadId) filtered.push(event);
+    if (event?.event_type === 'SESSION_STARTED' || event?.source?.type !== 'codex_app_server') {
+      filtered.push(event);
+      continue;
+    }
+    const sameThread = event.native_session_id === threadId;
+    const sameConnection = typeof connectionId !== 'string' || !connectionId || event.metadata?.connection_id === connectionId;
+    if (sameThread && sameConnection) filtered.push(event);
     else excludedEvents++;
   }
   return { events: filtered, excludedEvents, invalid: false };
