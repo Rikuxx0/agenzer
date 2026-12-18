@@ -2,7 +2,9 @@
 
 [日本語ガイド](docs/Getting-Started.ja.md) · [Documentation](docs/README.md) · [Attack Path Graph](docs/Attack-Path-Graph.md) · [Architecture](docs/Architecture.md) · [Security](SECURITY.md)
 
-AgenZer records local traces of Codex CLI sessions. Keep working in the native Codex terminal and use the browser Debugger to inspect tool calls, results, optional predictions, and an evidence-grounded Attack Path Graph. Replay lets you review recorded steps without running tools again.
+AgenZer is a dynamic analysis debugger that integrates AI agent behavior monitoring, prediction of dangerous behavior, and visualization of attack paths to proactively prevent AI security incidents.
+
+It records local traces of Codex CLI sessions. Keep working in the native Codex terminal and use the browser Debugger to inspect tool calls, results, optional predictions, and an evidence-grounded Attack Path Graph. Replay lets you review recorded steps without running tools again.
 
 **Research preview.** ScopeOracle estimates risk from completed events. A threshold crossing is experimental evidence. It cannot establish an authorization violation or guarantee that an operation will be stopped.
 
