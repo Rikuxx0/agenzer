@@ -1,14 +1,14 @@
 # AgenZer
 
-[日本語ガイド](docs/Getting-Started.ja.md) · [Documentation](docs/README.md) · [Architecture](docs/Architecture.md) · [Security](SECURITY.md)
+[日本語ガイド](docs/Getting-Started.ja.md) · [Documentation](docs/README.md) · [Attack Path Graph](docs/Attack-Path-Graph.md) · [Architecture](docs/Architecture.md) · [Security](SECURITY.md)
 
-AgenZer records local traces of Codex CLI sessions. Keep working in the native Codex terminal and use the browser Debugger to inspect tool calls, results, and optional predictions. Replay lets you review recorded steps without running tools again.
+AgenZer records local traces of Codex CLI sessions. Keep working in the native Codex terminal and use the browser Debugger to inspect tool calls, results, optional predictions, and an evidence-grounded Attack Path Graph. Replay lets you review recorded steps without running tools again.
 
 **Research preview.** ScopeOracle estimates risk from completed events. A threshold crossing is experimental evidence. It cannot establish an authorization violation or guarantee that an operation will be stopped.
 
 ## Start a session
 
-You need Node.js 20+ and the official Codex CLI on your `PATH`. For the interactive App Server integration, this checkout recognizes Codex CLI `0.177.3` and `0.177.4`. Other versions may record only session and process events.
+You need Node.js 20+ and the official Codex CLI on your `PATH`. For the interactive App Server integration, this checkout recognizes Codex CLI `0.177.3`, `0.177.4`, and `0.179.0`. Other versions may record only session and process events.
 
 From the AgenZer checkout, run this once.
 
@@ -26,6 +26,12 @@ Open two terminals in the **same project directory**.
 | 2 | `agenzer codex` | Use Codex as usual. Select the new session in the Debugger and open **Trace / 実行履歴**. |
 
 A fresh configuration records metadata with prediction disabled. You can start Codex first and inspect the saved session later. Settings changes apply to **new sessions**.
+
+## Explore the Attack Path Graph
+
+In the Debugger, select a session, open **Graph / 行動グラフ**, and choose **Attack paths / 攻撃経路** under **Graph mode / グラフの表示**. Use the Thread and Turn selectors and the evidence filters to inspect recorded actions, reported results, Model B count findings, and observation gaps. Select a node or edge to inspect its supporting events.
+
+The graph is built from saved session events and is read-only. An observed sequence or count finding does not prove a causal attack transition or a successful attack. Resource targets and dependencies without structured evidence remain unresolved. See the [Attack Path Graph guide](docs/Attack-Path-Graph.md) for supported sources, limits, and graph semantics.
 
 ## Choose what to record
 
