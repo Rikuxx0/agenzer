@@ -6,7 +6,8 @@
  * message detail remains subject to the existing capture/redaction policy.
  */
 const crypto = require('node:crypto');
-const { captureDetails } = require('./capture');
+const { captureDetails, redact } = require('./capture');
+const { mapNativeTurnStatus } = require('../../packages/analysis-core/turn-outcome');
 
 const SOURCE = 'codex_app_server';
 const MAX_PENDING_RPC_REQUESTS = 1024;
@@ -25,6 +26,12 @@ function idKey(id) {
 
 function stringOrNull(value, max = 256) {
   return typeof value === 'string' && value.length > 0 && value.length <= max ? value : null;
+}
+
+function protocolTimestampSecondsToMs(value) {
+  if (!Number.isSafeInteger(value)) return null;
+  const milliseconds = value * 1000;
+  return Number.isFinite(milliseconds) && Math.abs(milliseconds) <= 8.64e15 ? milliseconds : null;
 }
 
 function normalizeItemType(type) {
@@ -51,7 +58,7 @@ function mapAppServerMessage(message, context, direction = 'client_to_server') {
   const method = typeof message.method === 'string' ? message.method : null;
   const params = message.params && typeof message.params === 'object' && !Array.isArray(message.params) ? message.params : {};
   const responseId = idKey(message.id);
-  const emit = (eventType, { threadId = context.nativeSessionId, turnId = null, item = null, details = null, status = 'UNKNOWN', occurredAt = null, nativeEventId = null } = {}) => {
+  const emit = (eventType, { threadId = context.nativeSessionId, turnId = null, item = null, details = null, status = 'UNKNOWN', occurredAt = null, nativeEventId = null, payload = null } = {}) => {
     const itemType = normalizeItemType(item?.type);
     const itemId = stringOrNull(item?.id);
     const callId = eventType.startsWith('TOOL_')
@@ -63,10 +70,10 @@ function mapAppServerMessage(message, context, direction = 'client_to_server') {
       native_session_id: stringOrNull(threadId), sequence_number: 0,
       occurred_at: Number.isFinite(occurredAt) ? new Date(occurredAt).toISOString() : null,
       observed_at: new Date().toISOString(), agent: { type: 'codex', version: context.agentVersion || null },
-      source: { type: SOURCE, native_event_id: nativeEventId || (method ? `${method}:${stringOrNull(threadId) || 'unbound'}:${stringOrNull(params.turnId) || 'no-turn'}:${itemId || 'no-item'}` : null), adapter_version: '0.1.0' },
+      source: { type: SOURCE, native_event_id: nativeEventId || (method ? `${method}:${stringOrNull(threadId) || 'unbound'}:${stringOrNull(params.turnId) || 'no-turn'}:${itemId || 'no-item'}` : null), adapter_version: '0.3.0' },
       event_type: eventType,
       correlation: { turn_id: stringOrNull(turnId), tool_call_id: callId, item_id: itemId, parent_event_id: null },
-      payload: { ...(itemType ? { item_type: itemType } : {}), ...(eventType.startsWith('TOOL_') ? { tool_name: 'command_execution' } : {}) },
+      payload: { ...(itemType ? { item_type: itemType } : {}), ...(eventType.startsWith('TOOL_') ? { tool_name: 'command_execution' } : {}), ...(payload || {}) },
       execution_status: status, authorization_status: 'UNKNOWN', observation_status: 'OBSERVED',
       data_capture: { mode: context.captureMode === 'detailed' ? 'detailed' : 'metadata', redacted: false, truncated: false },
       metadata: { collector: 'app_server_websocket_bridge', ...(context.connectionId ? { connection_id: context.connectionId } : {}) }
@@ -95,7 +102,7 @@ function mapAppServerMessage(message, context, direction = 'client_to_server') {
         schema_version: '0.2.0', event_id: crypto.randomUUID(), session_id: context.sessionId,
         native_session_id: context.nativeSessionId, sequence_number: 0, occurred_at: null, observed_at: new Date().toISOString(),
         agent: { type: 'codex', version: context.agentVersion || null },
-        source: { type: SOURCE, native_event_id: `request:${responseId}`, adapter_version: '0.1.0' },
+        source: { type: SOURCE, native_event_id: `request:${responseId}`, adapter_version: '0.3.0' },
         event_type: 'USER_PROMPT', correlation: { turn_id: stringOrNull(params.expectedTurnId) || stringOrNull(params.parentTurnId), tool_call_id: null, item_id: null, parent_event_id: null },
         payload: {}, execution_status: 'UNKNOWN', authorization_status: 'UNKNOWN', observation_status: 'OBSERVED',
         data_capture: { mode: context.captureMode === 'detailed' ? 'detailed' : 'metadata', redacted: false, truncated: false },
@@ -136,15 +143,32 @@ function mapAppServerMessage(message, context, direction = 'client_to_server') {
   } else if (method === 'turn/started') {
     const turn = params.turn && typeof params.turn === 'object' ? params.turn : {};
     const threadId = stringOrNull(params.threadId) || context.latestTurnInput?.threadId || context.nativeSessionId;
-    emit('TURN_STARTED', { threadId, turnId: stringOrNull(turn.id), status: 'RUNNING', occurredAt: Number.isFinite(turn.startedAtMs) ? turn.startedAtMs : null, nativeEventId: `notification:${method}:${threadId || 'unbound'}:${stringOrNull(turn.id) || 'unbound'}` });
+    emit('TURN_STARTED', { threadId, turnId: stringOrNull(turn.id), status: 'RUNNING', occurredAt: protocolTimestampSecondsToMs(turn.startedAt), nativeEventId: `notification:${method}:${threadId || 'unbound'}:${stringOrNull(turn.id) || 'unbound'}` });
     const last = result.at(-1);
     const rootTurnId = stringOrNull(turn.rootTurnId);
     if (last) last.metadata.user_initiated_turn = Boolean(threadId && context.foregroundThreads?.has(threadId) && (!rootTurnId || rootTurnId === stringOrNull(turn.id)));
   } else if (method === 'turn/completed') {
-    const turn = params.turn && typeof params.turn === 'object' ? params.turn : {};
-    const state = turn.status === 'completed' ? 'COMPLETED' : turn.status === 'interrupted' ? 'INTERRUPTED' : turn.status === 'failed' ? 'FAILED' : 'UNKNOWN';
-    const eventType = turn.status === 'completed' ? 'TURN_COMPLETED' : turn.status === 'interrupted' ? 'TURN_INTERRUPTED' : 'TURN_FAILED';
-    emit(eventType, { threadId: stringOrNull(params.threadId), turnId: stringOrNull(turn.id), status: state, occurredAt: Number.isFinite(turn.completedAtMs) ? turn.completedAtMs : null, nativeEventId: `notification:${method}:${stringOrNull(params.threadId) || 'unbound'}:${stringOrNull(turn.id) || 'unbound'}` });
+    const turnValue = params.turn;
+    const turnValid = Boolean(turnValue && typeof turnValue === 'object' && !Array.isArray(turnValue));
+    const turn = turnValid ? turnValue : {};
+    const statusPresent = turnValid && Object.hasOwn(turn, 'status');
+    const mapped = mapNativeTurnStatus(turn.status, { present: statusPresent, malformedTurn: !turnValid });
+    const requiredFieldsValid = typeof params.threadId === 'string' && params.threadId.length > 0 &&
+      typeof turn.id === 'string' && turn.id.length > 0 && Array.isArray(turn.items) && statusPresent && typeof turn.status === 'string';
+    const messageState = requiredFieldsValid ? 'VALID' : 'MALFORMED_REQUIRED_FIELDS';
+    const eventType = requiredFieldsValid ? mapped.event_type : 'TURN_STATUS_UNKNOWN';
+    const executionStatus = requiredFieldsValid ? mapped.execution_status : 'UNKNOWN';
+    emit(eventType, {
+      threadId: stringOrNull(params.threadId), turnId: stringOrNull(turn.id), status: executionStatus,
+      occurredAt: protocolTimestampSecondsToMs(turn.completedAt),
+      nativeEventId: `notification:${method}:${stringOrNull(params.threadId) || 'unbound'}:${stringOrNull(turn.id) || 'unbound'}`,
+      payload: {
+        native_turn_status: typeof mapped.native_turn_status === 'string' ? redact(mapped.native_turn_status) : mapped.native_turn_status,
+        native_turn_status_state: mapped.native_turn_status_state,
+        native_turn_message_state: messageState,
+        ...(mapped.native_turn_status_type ? { native_turn_status_type: mapped.native_turn_status_type } : {})
+      }
+    });
   } else if (method === 'item/started' || method === 'item/completed' || method === 'item/failed') {
     const item = params.item && typeof params.item === 'object' ? params.item : {};
     const threadId = stringOrNull(params.threadId), turnId = stringOrNull(params.turnId);

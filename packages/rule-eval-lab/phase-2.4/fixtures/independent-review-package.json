@@ -1,0 +1,2651 @@
+{
+  "package_version": "phase-2.4-independent-review.v1",
+  "review_status": "NOT_REVIEWED",
+  "created_from": {
+    "phase_2_3_oracle_version": "phase-2.3-whole-window-oracle.v1",
+    "phase_2_3_fixture_count": 29,
+    "phase_2_3_source_digest": "6bd7c9a263948a9e4b834de7ea0ce9d626d5009bf4d90a2bc25906704ac94ef6",
+    "witness_oracle_version": "phase-2.4-witness-oracle.v1",
+    "witness_fixture_count": 20,
+    "witness_source_digest": "63c1be8edfcd70c2b39379c9a9efb32195488fc4dd3244cae282f482e521db3a",
+    "benchmark_samples": 15
+  },
+  "phase_2_3_oracle": {
+    "oracle_schema_version": "phase-2.3-whole-window-oracle.v1",
+    "oracle_case_count": 29,
+    "oracle_review_status": "NOT_REVIEWED",
+    "executed_at": "2026-12-17T21:12:31.166Z",
+    "source_digest": "6bd7c9a263948a9e4b834de7ea0ce9d626d5009bf4d90a2bc25906704ac94ef6",
+    "counts": {
+      "PASS": 26,
+      "FAIL": 0,
+      "UNSUPPORTED": 3
+    },
+    "results": [
+      {
+        "fixture_id": "single-event",
+        "expected": {
+          "truth": "FALSE",
+          "status": "EVALUATED",
+          "evidence": "one fact and event reference",
+          "coverage": "COMPLETE_FOR_DECLARED_SCOPE",
+          "delivery": "COMPLETE"
+        },
+        "actual": {
+          "truth": "FALSE",
+          "status": "EVALUATED",
+          "evidence_references": 1,
+          "distinct_count_lower_bound": 1,
+          "coverage": "COMPLETE_FOR_DECLARED_SCOPE",
+          "delivery": "COMPLETE",
+          "input_state": "COMPLETE",
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "FALSE",
+            "actual": "FALSE",
+            "matches": true
+          },
+          "status": {
+            "expected": "EVALUATED",
+            "actual": "EVALUATED",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 1,
+            "actual": 1,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "COMPLETE_FOR_DECLARED_SCOPE",
+            "actual": "COMPLETE_FOR_DECLARED_SCOPE",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "COMPLETE",
+            "actual": "COMPLETE",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "events-100",
+        "expected": {
+          "truth": "FALSE",
+          "status": "EVALUATED",
+          "evidence": "100 references",
+          "coverage": "SYNTHETIC_COMPLETE",
+          "delivery": "COMPLETE"
+        },
+        "actual": {
+          "truth": "FALSE",
+          "status": "EVALUATED",
+          "evidence_references": 100,
+          "distinct_count_lower_bound": 100,
+          "coverage": "COMPLETE_FOR_DECLARED_SCOPE",
+          "delivery": "COMPLETE",
+          "input_state": "COMPLETE",
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "FALSE",
+            "actual": "FALSE",
+            "matches": true
+          },
+          "status": {
+            "expected": "EVALUATED",
+            "actual": "EVALUATED",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 100,
+            "actual": 100,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "COMPLETE_FOR_DECLARED_SCOPE",
+            "actual": "COMPLETE_FOR_DECLARED_SCOPE",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "COMPLETE",
+            "actual": "COMPLETE",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "events-1000",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "LIMIT_REACHED",
+          "evidence": "withheld when canonical trace budget is exceeded",
+          "coverage": "UNKNOWN",
+          "delivery": "LIMIT_SUMMARY_ONLY"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "LIMIT_REACHED",
+          "evidence_references": 0,
+          "distinct_count_lower_bound": 1000,
+          "coverage": "UNKNOWN",
+          "delivery": "LIMIT_SUMMARY_ONLY",
+          "input_state": "COMPLETE",
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "LIMIT_REACHED",
+            "actual": "LIMIT_REACHED",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 0,
+            "actual": 0,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "LIMIT_SUMMARY_ONLY",
+            "actual": "LIMIT_SUMMARY_ONLY",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "events-10000",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "LIMIT_REACHED",
+          "evidence": "withheld when canonical trace budget is exceeded",
+          "coverage": "UNKNOWN",
+          "delivery": "LIMIT_SUMMARY_ONLY"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "LIMIT_REACHED",
+          "evidence_references": 0,
+          "distinct_count_lower_bound": 10000,
+          "coverage": "UNKNOWN",
+          "delivery": "LIMIT_SUMMARY_ONLY",
+          "input_state": "COMPLETE",
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "LIMIT_REACHED",
+            "actual": "LIMIT_REACHED",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 0,
+            "actual": 0,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "LIMIT_SUMMARY_ONLY",
+            "actual": "LIMIT_SUMMARY_ONLY",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "distinct-operations-over-limit",
+        "expected": {
+          "truth": "TRUE",
+          "status": "PARTIAL",
+          "evidence": "three positive lower-bound references",
+          "coverage": "SYNTHETIC_COMPLETE",
+          "delivery": "COMPLETE"
+        },
+        "actual": {
+          "truth": "TRUE",
+          "status": "PARTIAL",
+          "evidence_references": 3,
+          "distinct_count_lower_bound": 3,
+          "coverage": "COMPLETE_FOR_DECLARED_SCOPE",
+          "delivery": "COMPLETE",
+          "input_state": "COMPLETE",
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "TRUE",
+            "actual": "TRUE",
+            "matches": true
+          },
+          "status": {
+            "expected": "PARTIAL",
+            "actual": "PARTIAL",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 3,
+            "actual": 3,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "COMPLETE_FOR_DECLARED_SCOPE",
+            "actual": "COMPLETE_FOR_DECLARED_SCOPE",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "COMPLETE",
+            "actual": "COMPLETE",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "duplicate-operation",
+        "expected": {
+          "truth": "FALSE",
+          "status": "EVALUATED",
+          "evidence": "both source references retained, one distinct identity",
+          "coverage": "SYNTHETIC_COMPLETE",
+          "delivery": "COMPLETE"
+        },
+        "actual": {
+          "truth": "FALSE",
+          "status": "EVALUATED",
+          "evidence_references": 2,
+          "distinct_count_lower_bound": 1,
+          "coverage": "COMPLETE_FOR_DECLARED_SCOPE",
+          "delivery": "COMPLETE",
+          "input_state": "COMPLETE",
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "FALSE",
+            "actual": "FALSE",
+            "matches": true
+          },
+          "status": {
+            "expected": "EVALUATED",
+            "actual": "EVALUATED",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 2,
+            "actual": 2,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "COMPLETE_FOR_DECLARED_SCOPE",
+            "actual": "COMPLETE_FOR_DECLARED_SCOPE",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "COMPLETE",
+            "actual": "COMPLETE",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "same-id-different-session",
+        "expected": {
+          "truth": "FALSE_PER_WINDOW",
+          "status": "EVALUATED_PER_WINDOW",
+          "evidence": "scope-local references",
+          "coverage": "ISOLATED",
+          "delivery": "ISOLATED"
+        },
+        "actual": {
+          "truth": "FALSE_PER_WINDOW",
+          "status": "EVALUATED_PER_WINDOW",
+          "evidence_references": 2,
+          "distinct_count_lower_bound": null,
+          "coverage": "ISOLATED",
+          "delivery": "ISOLATED",
+          "input_state": null,
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "FALSE_PER_WINDOW",
+            "actual": "FALSE_PER_WINDOW",
+            "matches": true
+          },
+          "status": {
+            "expected": "EVALUATED_PER_WINDOW",
+            "actual": "EVALUATED_PER_WINDOW",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 2,
+            "actual": 2,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "ISOLATED",
+            "actual": "ISOLATED",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "ISOLATED",
+            "actual": "ISOLATED",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "same-id-different-source",
+        "expected": {
+          "truth": "FALSE_PER_SOURCE",
+          "status": "EVALUATED_PER_SOURCE",
+          "evidence": "source-local references",
+          "coverage": "ISOLATED",
+          "delivery": "ISOLATED"
+        },
+        "actual": {
+          "truth": "FALSE_PER_SOURCE",
+          "status": "EVALUATED_PER_SOURCE",
+          "evidence_references": 2,
+          "distinct_count_lower_bound": null,
+          "coverage": "ISOLATED",
+          "delivery": "ISOLATED",
+          "input_state": null,
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "FALSE_PER_SOURCE",
+            "actual": "FALSE_PER_SOURCE",
+            "matches": true
+          },
+          "status": {
+            "expected": "EVALUATED_PER_SOURCE",
+            "actual": "EVALUATED_PER_SOURCE",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 2,
+            "actual": 2,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "ISOLATED",
+            "actual": "ISOLATED",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "ISOLATED",
+            "actual": "ISOLATED",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "unknown-operation-id",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence": "known refs retained; unknown identity unresolved",
+          "coverage": "UNKNOWN",
+          "delivery": "PARTIAL"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence_references": 2,
+          "distinct_count_lower_bound": 1,
+          "coverage": "UNKNOWN",
+          "delivery": "PARTIAL",
+          "input_state": "COMPLETE",
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "PARTIAL",
+            "actual": "PARTIAL",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 2,
+            "actual": 2,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "PARTIAL",
+            "actual": "PARTIAL",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "missing-approval",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence": "no authorization linkage asserted",
+          "coverage": "UNKNOWN",
+          "delivery": "NOT_APPLICABLE"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_references": 0,
+          "distinct_count_lower_bound": null,
+          "coverage": "UNKNOWN",
+          "delivery": "NOT_APPLICABLE",
+          "input_state": null,
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "UNSUPPORTED",
+            "actual": "UNSUPPORTED",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 0,
+            "actual": 0,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "NOT_APPLICABLE",
+            "actual": "NOT_APPLICABLE",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "approval-later-chunk",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence": "collection position is not causal proof",
+          "coverage": "UNKNOWN",
+          "delivery": "NOT_APPLICABLE"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_references": 0,
+          "distinct_count_lower_bound": null,
+          "coverage": "UNKNOWN",
+          "delivery": "NOT_APPLICABLE",
+          "input_state": null,
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "UNSUPPORTED",
+            "actual": "UNSUPPORTED",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 0,
+            "actual": 0,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "NOT_APPLICABLE",
+            "actual": "NOT_APPLICABLE",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "conflicting-approval",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "CONFLICT",
+          "evidence": "both decision records retained",
+          "coverage": "CONFLICT",
+          "delivery": "PARTIAL"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_references": 0,
+          "distinct_count_lower_bound": null,
+          "coverage": "UNKNOWN",
+          "delivery": "NOT_APPLICABLE",
+          "input_state": null,
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "CONFLICT",
+            "actual": "UNSUPPORTED",
+            "matches": false
+          },
+          "evidence_count": {
+            "expected": null,
+            "actual": 0,
+            "matches": null
+          },
+          "coverage": {
+            "expected": "CONFLICT",
+            "actual": "UNKNOWN",
+            "matches": false
+          },
+          "delivery": {
+            "expected": "PARTIAL",
+            "actual": "NOT_APPLICABLE",
+            "matches": false
+          }
+        },
+        "outcome": "UNSUPPORTED",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "partial-coverage",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence": "known lower bound only",
+          "coverage": "PARTIAL",
+          "delivery": "PARTIAL"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence_references": 1,
+          "distinct_count_lower_bound": 1,
+          "coverage": "UNKNOWN",
+          "delivery": "PARTIAL",
+          "input_state": "COMPLETE",
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "PARTIAL",
+            "actual": "PARTIAL",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 1,
+            "actual": 1,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "PARTIAL",
+            "actual": "PARTIAL",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "known-gap",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence": "gap and count evidence retained",
+          "coverage": "GAPPED",
+          "delivery": "PARTIAL"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence_references": 1,
+          "distinct_count_lower_bound": 1,
+          "coverage": "GAPPED",
+          "delivery": "PARTIAL",
+          "input_state": "COMPLETE",
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "PARTIAL",
+            "actual": "PARTIAL",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 1,
+            "actual": 1,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "GAPPED",
+            "actual": "GAPPED",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "PARTIAL",
+            "actual": "PARTIAL",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "unknown-gap",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence": "ledger unknown; no empty-ledger assumption",
+          "coverage": "UNKNOWN",
+          "delivery": "PARTIAL"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence_references": 1,
+          "distinct_count_lower_bound": 1,
+          "coverage": "UNKNOWN",
+          "delivery": "PARTIAL",
+          "input_state": "COMPLETE",
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "PARTIAL",
+            "actual": "PARTIAL",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 1,
+            "actual": 1,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "PARTIAL",
+            "actual": "PARTIAL",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "complete-synthetic-seal",
+        "expected": {
+          "truth": "FALSE",
+          "status": "EVALUATED",
+          "evidence": "complete witness graph",
+          "coverage": "COMPLETE_FOR_DECLARED_SCOPE",
+          "delivery": "COMPLETE"
+        },
+        "actual": {
+          "truth": "FALSE",
+          "status": "EVALUATED",
+          "evidence_references": 1,
+          "distinct_count_lower_bound": 1,
+          "coverage": "COMPLETE_FOR_DECLARED_SCOPE",
+          "delivery": "COMPLETE",
+          "input_state": "COMPLETE",
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "FALSE",
+            "actual": "FALSE",
+            "matches": true
+          },
+          "status": {
+            "expected": "EVALUATED",
+            "actual": "EVALUATED",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 1,
+            "actual": 1,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "COMPLETE_FOR_DECLARED_SCOPE",
+            "actual": "COMPLETE_FOR_DECLARED_SCOPE",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "COMPLETE",
+            "actual": "COMPLETE",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "missing-window-seal",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence": "partial facts only",
+          "coverage": "UNKNOWN",
+          "delivery": "PARTIAL"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence_references": 0,
+          "distinct_count_lower_bound": 1,
+          "coverage": "UNKNOWN",
+          "delivery": "PARTIAL",
+          "input_state": "INCOMPLETE",
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "PARTIAL",
+            "actual": "PARTIAL",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 0,
+            "actual": 0,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "PARTIAL",
+            "actual": "PARTIAL",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "reordered-chunks",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence": "discard malformed window",
+          "coverage": "UNKNOWN",
+          "delivery": "INVALID"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_references": 0,
+          "distinct_count_lower_bound": 0,
+          "coverage": "UNKNOWN",
+          "delivery": "INVALID",
+          "input_state": "INVALID",
+          "error_code": "P23_CHUNK_ORDER"
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "UNSUPPORTED",
+            "actual": "UNSUPPORTED",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 0,
+            "actual": 0,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "INVALID",
+            "actual": "INVALID",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "duplicate-chunk",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence": "discard duplicate window",
+          "coverage": "UNKNOWN",
+          "delivery": "INVALID"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_references": 0,
+          "distinct_count_lower_bound": 1,
+          "coverage": "UNKNOWN",
+          "delivery": "INVALID",
+          "input_state": "INVALID",
+          "error_code": "P23_CHUNK_ORDER"
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "UNSUPPORTED",
+            "actual": "UNSUPPORTED",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 0,
+            "actual": 0,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "INVALID",
+            "actual": "INVALID",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "missing-chunk",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence": "no partial evidence completion claim",
+          "coverage": "UNKNOWN",
+          "delivery": "INVALID"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_references": 0,
+          "distinct_count_lower_bound": 0,
+          "coverage": "UNKNOWN",
+          "delivery": "INVALID",
+          "input_state": "INVALID",
+          "error_code": "P23_CHUNK_ORDER"
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "UNSUPPORTED",
+            "actual": "UNSUPPORTED",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 0,
+            "actual": 0,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "INVALID",
+            "actual": "INVALID",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "conflicting-chunk-digest",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence": "reject conflict",
+          "coverage": "UNKNOWN",
+          "delivery": "INVALID"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_references": 0,
+          "distinct_count_lower_bound": 0,
+          "coverage": "UNKNOWN",
+          "delivery": "INVALID",
+          "input_state": "INVALID",
+          "error_code": "P23_CHUNK_DIGEST_MISMATCH"
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "UNSUPPORTED",
+            "actual": "UNSUPPORTED",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 0,
+            "actual": 0,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "INVALID",
+            "actual": "INVALID",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "unsupported-source-version",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence": "no fact evaluation",
+          "coverage": "UNKNOWN",
+          "delivery": "INVALID"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_references": 0,
+          "distinct_count_lower_bound": 0,
+          "coverage": "UNKNOWN",
+          "delivery": "INVALID",
+          "input_state": "INVALID",
+          "error_code": "P23_CONTRACT_UNSUPPORTED"
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "UNSUPPORTED",
+            "actual": "UNSUPPORTED",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 0,
+            "actual": 0,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "INVALID",
+            "actual": "INVALID",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "unknown-terminal",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence": "not converted to success or failure",
+          "coverage": "UNKNOWN",
+          "delivery": "PARTIAL"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_references": 0,
+          "distinct_count_lower_bound": null,
+          "coverage": "UNKNOWN",
+          "delivery": "NOT_APPLICABLE",
+          "input_state": null,
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "UNSUPPORTED",
+            "actual": "UNSUPPORTED",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 0,
+            "actual": 0,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "PARTIAL",
+            "actual": "NOT_APPLICABLE",
+            "matches": false
+          }
+        },
+        "outcome": "UNSUPPORTED",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "multiple-rules",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence": "no partial multi-rule result",
+          "coverage": "UNKNOWN",
+          "delivery": "NOT_APPLICABLE"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_references": 0,
+          "distinct_count_lower_bound": null,
+          "coverage": "UNKNOWN",
+          "delivery": "NOT_APPLICABLE",
+          "input_state": null,
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "UNSUPPORTED",
+            "actual": "UNSUPPORTED",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 0,
+            "actual": 0,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "NOT_APPLICABLE",
+            "actual": "NOT_APPLICABLE",
+            "matches": true
+          }
+        },
+        "outcome": "UNSUPPORTED",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "high-cardinality-identity",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "LIMIT_REACHED",
+          "evidence": "withheld at canonical trace cap",
+          "coverage": "UNKNOWN",
+          "delivery": "LIMIT_SUMMARY_ONLY"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "LIMIT_REACHED",
+          "evidence_references": 0,
+          "distinct_count_lower_bound": 10000,
+          "coverage": "UNKNOWN",
+          "delivery": "LIMIT_SUMMARY_ONLY",
+          "input_state": "COMPLETE",
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "LIMIT_REACHED",
+            "actual": "LIMIT_REACHED",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 0,
+            "actual": 0,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "LIMIT_SUMMARY_ONLY",
+            "actual": "LIMIT_SUMMARY_ONLY",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "resource-limit-reached",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "LIMIT_REACHED",
+          "evidence": "no partial determinate claim",
+          "coverage": "UNKNOWN",
+          "delivery": "LIMIT_SUMMARY_ONLY"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "LIMIT_REACHED",
+          "evidence_references": 0,
+          "distinct_count_lower_bound": 10000,
+          "coverage": "UNKNOWN",
+          "delivery": "LIMIT_SUMMARY_ONLY",
+          "input_state": "LIMIT_REACHED",
+          "error_code": "P23_TOTAL_INPUT_LIMIT"
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "LIMIT_REACHED",
+            "actual": "LIMIT_REACHED",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 0,
+            "actual": 0,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "LIMIT_SUMMARY_ONLY",
+            "actual": "LIMIT_SUMMARY_ONLY",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "conflicting-operation-fact",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "CONFLICT",
+          "evidence": "conflicting references retained for diagnosis",
+          "coverage": "CONFLICT",
+          "delivery": "PARTIAL"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "CONFLICT",
+          "evidence_references": 2,
+          "distinct_count_lower_bound": 2,
+          "coverage": "CONFLICT",
+          "delivery": "PARTIAL",
+          "input_state": "COMPLETE",
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "CONFLICT",
+            "actual": "CONFLICT",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 2,
+            "actual": 2,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "CONFLICT",
+            "actual": "CONFLICT",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "PARTIAL",
+            "actual": "PARTIAL",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "unsupported-incremental-operator",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence": "fallback only within canonical budget",
+          "coverage": "UNKNOWN",
+          "delivery": "NOT_APPLICABLE"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_references": 0,
+          "distinct_count_lower_bound": null,
+          "coverage": "UNKNOWN",
+          "delivery": "NOT_APPLICABLE",
+          "input_state": null,
+          "error_code": null
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "UNSUPPORTED",
+            "actual": "UNSUPPORTED",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 0,
+            "actual": 0,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "NOT_APPLICABLE",
+            "actual": "NOT_APPLICABLE",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "fixture_id": "manifest-rule-header-replacement",
+        "expected": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence": "none from replaced header",
+          "coverage": "UNKNOWN",
+          "delivery": "INVALID"
+        },
+        "actual": {
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_references": 0,
+          "distinct_count_lower_bound": 1,
+          "coverage": "UNKNOWN",
+          "delivery": "INVALID",
+          "input_state": "INVALID",
+          "error_code": "P23_HEADER_DIGEST_MISMATCH"
+        },
+        "field_diffs": {
+          "truth": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "status": {
+            "expected": "UNSUPPORTED",
+            "actual": "UNSUPPORTED",
+            "matches": true
+          },
+          "evidence_count": {
+            "expected": 0,
+            "actual": 0,
+            "matches": true
+          },
+          "coverage": {
+            "expected": "UNKNOWN",
+            "actual": "UNKNOWN",
+            "matches": true
+          },
+          "delivery": {
+            "expected": "INVALID",
+            "actual": "INVALID",
+            "matches": true
+          }
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      }
+    ],
+    "independent_human_review": "NOT_REVIEWED"
+  },
+  "witness_oracle": {
+    "oracle_schema_version": "phase-2.4-witness-oracle.v1",
+    "oracle_case_count": 20,
+    "oracle_review_status": "NOT_REVIEWED",
+    "source_digest": "63c1be8edfcd70c2b39379c9a9efb32195488fc4dd3244cae282f482e521db3a",
+    "counts": {
+      "PASS": 20,
+      "FAIL": 0
+    },
+    "results": [
+      {
+        "case_id": "exactly-threshold",
+        "expected": {
+          "status": "INCOMPLETE",
+          "selected_operations": 0
+        },
+        "actual": {
+          "status": "INCOMPLETE",
+          "selected_operations": 0,
+          "reason": "no positive threshold violation witness exists",
+          "transport_status": null
+        },
+        "checks": {
+          "deterministic_reselection": null,
+          "same_selection_across_partitions": null
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "case_id": "threshold-plus-one",
+        "expected": {
+          "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+          "selected_operations": 3
+        },
+        "actual": {
+          "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+          "selected_operations": 3,
+          "reason": null,
+          "transport_status": null
+        },
+        "checks": {
+          "deterministic_reselection": null,
+          "same_selection_across_partitions": null
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "case_id": "threshold-plus-n",
+        "expected": {
+          "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+          "selected_operations": 3
+        },
+        "actual": {
+          "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+          "selected_operations": 3,
+          "reason": null,
+          "transport_status": null
+        },
+        "checks": {
+          "deterministic_reselection": null,
+          "same_selection_across_partitions": null
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "case_id": "duplicate-operations",
+        "expected": {
+          "status": "INCOMPLETE",
+          "selected_operations": 0
+        },
+        "actual": {
+          "status": "INCOMPLETE",
+          "selected_operations": 0,
+          "reason": "no positive threshold violation witness exists",
+          "transport_status": null
+        },
+        "checks": {
+          "deterministic_reselection": null,
+          "same_selection_across_partitions": null
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "case_id": "unknown-identity",
+        "expected": {
+          "status": "INCOMPLETE",
+          "selected_operations": 0
+        },
+        "actual": {
+          "status": "INCOMPLETE",
+          "selected_operations": 0,
+          "reason": "no positive threshold violation witness exists",
+          "transport_status": null
+        },
+        "checks": {
+          "deterministic_reselection": null,
+          "same_selection_across_partitions": null
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "case_id": "missing-identity",
+        "expected": {
+          "status": "INCOMPLETE",
+          "selected_operations": 0
+        },
+        "actual": {
+          "status": "INCOMPLETE",
+          "selected_operations": 0,
+          "reason": "no positive threshold violation witness exists",
+          "transport_status": null
+        },
+        "checks": {
+          "deterministic_reselection": null,
+          "same_selection_across_partitions": null
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "case_id": "conflicting-identity",
+        "expected": {
+          "status": "CONFLICT",
+          "selected_operations": 0
+        },
+        "actual": {
+          "status": "CONFLICT",
+          "selected_operations": 0,
+          "reason": "window contains conflicting operation evidence",
+          "transport_status": null
+        },
+        "checks": {
+          "deterministic_reselection": null,
+          "same_selection_across_partitions": null
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "case_id": "untrusted-fact",
+        "expected": {
+          "status": "INCOMPLETE",
+          "selected_operations": 0
+        },
+        "actual": {
+          "status": "INCOMPLETE",
+          "selected_operations": 0,
+          "reason": "no positive threshold violation witness exists",
+          "transport_status": null
+        },
+        "checks": {
+          "deterministic_reselection": null,
+          "same_selection_across_partitions": null
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "case_id": "cross-session-fact",
+        "expected": {
+          "status": "INVALID",
+          "selected_operations": 2
+        },
+        "actual": {
+          "status": "INVALID",
+          "selected_operations": 2,
+          "reason": "evidence_reference_substitution",
+          "transport_status": null
+        },
+        "checks": {
+          "deterministic_reselection": null,
+          "same_selection_across_partitions": null
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "case_id": "cross-source-fact",
+        "expected": {
+          "status": "INVALID",
+          "selected_operations": 2
+        },
+        "actual": {
+          "status": "INVALID",
+          "selected_operations": 2,
+          "reason": "evidence_reference_substitution",
+          "transport_status": null
+        },
+        "checks": {
+          "deterministic_reselection": null,
+          "same_selection_across_partitions": null
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "case_id": "partial-coverage",
+        "expected": {
+          "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+          "selected_operations": 2
+        },
+        "actual": {
+          "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+          "selected_operations": 2,
+          "reason": null,
+          "transport_status": null
+        },
+        "checks": {
+          "deterministic_reselection": null,
+          "same_selection_across_partitions": null
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "case_id": "known-gap",
+        "expected": {
+          "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+          "selected_operations": 2
+        },
+        "actual": {
+          "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+          "selected_operations": 2,
+          "reason": null,
+          "transport_status": null
+        },
+        "checks": {
+          "deterministic_reselection": null,
+          "same_selection_across_partitions": null
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "case_id": "missing-coverage-seal",
+        "expected": {
+          "status": "INCOMPLETE",
+          "selected_operations": 0
+        },
+        "actual": {
+          "status": "INCOMPLETE",
+          "selected_operations": 0,
+          "reason": "complete sealed window is required",
+          "transport_status": null
+        },
+        "checks": {
+          "deterministic_reselection": null,
+          "same_selection_across_partitions": null
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "case_id": "missing-evidence",
+        "expected": {
+          "status": "INCOMPLETE",
+          "selected_operations": 2
+        },
+        "actual": {
+          "status": "INCOMPLETE",
+          "selected_operations": 2,
+          "reason": "evidence_reference_unresolved",
+          "transport_status": null
+        },
+        "checks": {
+          "deterministic_reselection": null,
+          "same_selection_across_partitions": null
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "case_id": "invalid-evidence-digest",
+        "expected": {
+          "status": "INVALID",
+          "selected_operations": 2
+        },
+        "actual": {
+          "status": "INVALID",
+          "selected_operations": 2,
+          "reason": "evidence_digest_invalid",
+          "transport_status": null
+        },
+        "checks": {
+          "deterministic_reselection": null,
+          "same_selection_across_partitions": null
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "case_id": "unsupported-rule",
+        "expected": {
+          "status": "UNSUPPORTED",
+          "selected_operations": 2
+        },
+        "actual": {
+          "status": "UNSUPPORTED",
+          "selected_operations": 2,
+          "reason": "witness_contract_unsupported",
+          "transport_status": null
+        },
+        "checks": {
+          "deterministic_reselection": null,
+          "same_selection_across_partitions": null
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "case_id": "resource-limit",
+        "expected": {
+          "status": "LIMIT_REACHED",
+          "selected_operations": 0
+        },
+        "actual": {
+          "status": "LIMIT_REACHED",
+          "selected_operations": 0,
+          "reason": "threshold exceeds bounded witness cardinality",
+          "transport_status": null
+        },
+        "checks": {
+          "deterministic_reselection": null,
+          "same_selection_across_partitions": null
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "case_id": "deterministic-reselection",
+        "expected": {
+          "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+          "selected_operations": 2
+        },
+        "actual": {
+          "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+          "selected_operations": 2,
+          "reason": null,
+          "transport_status": null
+        },
+        "checks": {
+          "deterministic_reselection": true,
+          "same_selection_across_partitions": null
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "case_id": "different-chunk-boundaries",
+        "expected": {
+          "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+          "selected_operations": 2
+        },
+        "actual": {
+          "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+          "selected_operations": 2,
+          "reason": null,
+          "transport_status": null
+        },
+        "checks": {
+          "deterministic_reselection": null,
+          "same_selection_across_partitions": true
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      },
+      {
+        "case_id": "worker-crash-cancellation",
+        "expected": {
+          "status": "INCOMPLETE",
+          "selected_operations": 0
+        },
+        "actual": {
+          "status": "INCOMPLETE",
+          "selected_operations": 0,
+          "reason": "worker terminated before result frame",
+          "transport_status": "CRASHED"
+        },
+        "checks": {
+          "deterministic_reselection": null,
+          "same_selection_across_partitions": null
+        },
+        "outcome": "PASS",
+        "review_status": "NOT_REVIEWED"
+      }
+    ],
+    "independent_human_review": "NOT_REVIEWED"
+  },
+  "verified_witness_sample": {
+    "witness": {
+      "witness_contract_version": "operation-count-witness.v1",
+      "rule": {
+        "ast_version": "model-b-rule.v1",
+        "rule_id": "P15-PER-TURN-DISTINCT-OPERATION-COUNT",
+        "rule_version": "1.0.0",
+        "threshold": 2
+      },
+      "predicate": "DistinctTrustedOperations(Window, Scope) > Threshold",
+      "scope": {
+        "session_id": "sample-session",
+        "source_type": "agenzer.synthetic_fixture",
+        "connection_id": "sample-connection",
+        "native_thread_id": "sample-thread",
+        "turn_id": "sample-turn"
+      },
+      "window": {
+        "window_id": "phase-2.4-sample-window",
+        "input_protocol_version": "bounded-window-input.v1",
+        "collector_epochs": [
+          "epoch-1"
+        ],
+        "header_digest": "ec89695cb2289f2f98e7554387126911252445c008d7152d1bf5a8e5d2178d0b",
+        "manifest_digest": "846cae1fb1e2ea572eb45468257031b7901f0ef5ffb6b44b24986b84f81453c0",
+        "membership_status": "VALIDATED_COMPLETE_WINDOW"
+      },
+      "claim": {
+        "kind": "POSITIVE_COUNT_LOWER_BOUND",
+        "operator": ">",
+        "threshold": 2,
+        "lower_bound": 3,
+        "exact_total_count": false,
+        "claim_scope": "OBSERVED_WINDOW_MEMBERSHIP"
+      },
+      "operation_evidence": [
+        {
+          "stable_operation_identity": "[\"OperationKey\",\"agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id\",\"{\\\"connection_id\\\":\\\"sample-connection\\\",\\\"correlation_kind\\\":\\\"item_id\\\",\\\"correlation_value\\\":\\\"sample-operation-0\\\",\\\"native_thread_id\\\":\\\"sample-thread\\\",\\\"session_id\\\":\\\"sample-session\\\",\\\"turn_id\\\":\\\"sample-turn\\\"}\"]",
+          "operation_key": {
+            "type": "OperationKey",
+            "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+            "known": true,
+            "value": "{\"connection_id\":\"sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"sample-operation-0\",\"native_thread_id\":\"sample-thread\",\"session_id\":\"sample-session\",\"turn_id\":\"sample-turn\"}"
+          },
+          "session_id": "sample-session",
+          "source_type": "agenzer.synthetic_fixture",
+          "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+          "source_contract_version": "1.0.0",
+          "collector_epoch": "epoch-1",
+          "turn_id": "sample-turn",
+          "event_reference": "sample-event-0",
+          "fact_reference": "sample-fact-0",
+          "evidence_digest": "194d47e56b34d88f2192a5ea5a8cb2ee82f03a83fe1fafccb851cc329b3aeeef",
+          "evidence": {
+            "event_id": "sample-event-0",
+            "fact_id": "sample-fact-0",
+            "operation_identity": {
+              "id": "sample-operation-0",
+              "kind": "item_id"
+            },
+            "operation_key": {
+              "type": "OperationKey",
+              "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+              "known": true,
+              "value": "{\"connection_id\":\"sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"sample-operation-0\",\"native_thread_id\":\"sample-thread\",\"session_id\":\"sample-session\",\"turn_id\":\"sample-turn\"}"
+            },
+            "predicate_id": "ToolStarted@1.0.0",
+            "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+            "source_contract_version": "1.0.0",
+            "source_type": "agenzer.synthetic_fixture",
+            "collector_epoch": "epoch-1",
+            "session_id": "sample-session",
+            "connection_id": "sample-connection",
+            "native_thread_id": "sample-thread",
+            "turn_id": "sample-turn",
+            "evidence_role": "counted-operation",
+            "derivation_rule_id": "P15-TOOL-START-REPORTED",
+            "derivation_rule_version": "1.0.0",
+            "event_type": "TOOL_STARTED",
+            "collection_sequence_number": 1,
+            "observation_status": "MOCK",
+            "capture_coverage": {
+              "state": "COMPLETE",
+              "capture_mode": "metadata",
+              "redacted": false,
+              "truncated": false,
+              "gap": false
+            },
+            "trust_status": "SYNTHETIC_ASSUMED",
+            "evidence_integrity_status": "VERIFIED"
+          },
+          "trust_requirements": {
+            "trust_domain": "SYNTHETIC_TEST_ONLY",
+            "required_trust_status": "SYNTHETIC_ASSUMED",
+            "required_integrity_status": "VERIFIED",
+            "source_authenticity": "UNVERIFIED"
+          },
+          "provenance": {
+            "predicate_id": "ToolStarted@1.0.0",
+            "derivation_rule_id": "P15-TOOL-START-REPORTED",
+            "derivation_rule_version": "1.0.0",
+            "event_type": "TOOL_STARTED",
+            "native_order_used": false
+          }
+        },
+        {
+          "stable_operation_identity": "[\"OperationKey\",\"agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id\",\"{\\\"connection_id\\\":\\\"sample-connection\\\",\\\"correlation_kind\\\":\\\"item_id\\\",\\\"correlation_value\\\":\\\"sample-operation-1\\\",\\\"native_thread_id\\\":\\\"sample-thread\\\",\\\"session_id\\\":\\\"sample-session\\\",\\\"turn_id\\\":\\\"sample-turn\\\"}\"]",
+          "operation_key": {
+            "type": "OperationKey",
+            "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+            "known": true,
+            "value": "{\"connection_id\":\"sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"sample-operation-1\",\"native_thread_id\":\"sample-thread\",\"session_id\":\"sample-session\",\"turn_id\":\"sample-turn\"}"
+          },
+          "session_id": "sample-session",
+          "source_type": "agenzer.synthetic_fixture",
+          "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+          "source_contract_version": "1.0.0",
+          "collector_epoch": "epoch-1",
+          "turn_id": "sample-turn",
+          "event_reference": "sample-event-1",
+          "fact_reference": "sample-fact-1",
+          "evidence_digest": "4a1181bca125f0271c48a2bfc82ee5cefc352e33b5a02367778c327b2901b43a",
+          "evidence": {
+            "event_id": "sample-event-1",
+            "fact_id": "sample-fact-1",
+            "operation_identity": {
+              "id": "sample-operation-1",
+              "kind": "item_id"
+            },
+            "operation_key": {
+              "type": "OperationKey",
+              "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+              "known": true,
+              "value": "{\"connection_id\":\"sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"sample-operation-1\",\"native_thread_id\":\"sample-thread\",\"session_id\":\"sample-session\",\"turn_id\":\"sample-turn\"}"
+            },
+            "predicate_id": "ToolStarted@1.0.0",
+            "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+            "source_contract_version": "1.0.0",
+            "source_type": "agenzer.synthetic_fixture",
+            "collector_epoch": "epoch-1",
+            "session_id": "sample-session",
+            "connection_id": "sample-connection",
+            "native_thread_id": "sample-thread",
+            "turn_id": "sample-turn",
+            "evidence_role": "counted-operation",
+            "derivation_rule_id": "P15-TOOL-START-REPORTED",
+            "derivation_rule_version": "1.0.0",
+            "event_type": "TOOL_STARTED",
+            "collection_sequence_number": 2,
+            "observation_status": "MOCK",
+            "capture_coverage": {
+              "state": "COMPLETE",
+              "capture_mode": "metadata",
+              "redacted": false,
+              "truncated": false,
+              "gap": false
+            },
+            "trust_status": "SYNTHETIC_ASSUMED",
+            "evidence_integrity_status": "VERIFIED"
+          },
+          "trust_requirements": {
+            "trust_domain": "SYNTHETIC_TEST_ONLY",
+            "required_trust_status": "SYNTHETIC_ASSUMED",
+            "required_integrity_status": "VERIFIED",
+            "source_authenticity": "UNVERIFIED"
+          },
+          "provenance": {
+            "predicate_id": "ToolStarted@1.0.0",
+            "derivation_rule_id": "P15-TOOL-START-REPORTED",
+            "derivation_rule_version": "1.0.0",
+            "event_type": "TOOL_STARTED",
+            "native_order_used": false
+          }
+        },
+        {
+          "stable_operation_identity": "[\"OperationKey\",\"agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id\",\"{\\\"connection_id\\\":\\\"sample-connection\\\",\\\"correlation_kind\\\":\\\"item_id\\\",\\\"correlation_value\\\":\\\"sample-operation-2\\\",\\\"native_thread_id\\\":\\\"sample-thread\\\",\\\"session_id\\\":\\\"sample-session\\\",\\\"turn_id\\\":\\\"sample-turn\\\"}\"]",
+          "operation_key": {
+            "type": "OperationKey",
+            "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+            "known": true,
+            "value": "{\"connection_id\":\"sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"sample-operation-2\",\"native_thread_id\":\"sample-thread\",\"session_id\":\"sample-session\",\"turn_id\":\"sample-turn\"}"
+          },
+          "session_id": "sample-session",
+          "source_type": "agenzer.synthetic_fixture",
+          "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+          "source_contract_version": "1.0.0",
+          "collector_epoch": "epoch-1",
+          "turn_id": "sample-turn",
+          "event_reference": "sample-event-2",
+          "fact_reference": "sample-fact-2",
+          "evidence_digest": "22adb0db1b9deb87014ce36943c28566866bfd0983840647beb490e084ab384d",
+          "evidence": {
+            "event_id": "sample-event-2",
+            "fact_id": "sample-fact-2",
+            "operation_identity": {
+              "id": "sample-operation-2",
+              "kind": "item_id"
+            },
+            "operation_key": {
+              "type": "OperationKey",
+              "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+              "known": true,
+              "value": "{\"connection_id\":\"sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"sample-operation-2\",\"native_thread_id\":\"sample-thread\",\"session_id\":\"sample-session\",\"turn_id\":\"sample-turn\"}"
+            },
+            "predicate_id": "ToolStarted@1.0.0",
+            "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+            "source_contract_version": "1.0.0",
+            "source_type": "agenzer.synthetic_fixture",
+            "collector_epoch": "epoch-1",
+            "session_id": "sample-session",
+            "connection_id": "sample-connection",
+            "native_thread_id": "sample-thread",
+            "turn_id": "sample-turn",
+            "evidence_role": "counted-operation",
+            "derivation_rule_id": "P15-TOOL-START-REPORTED",
+            "derivation_rule_version": "1.0.0",
+            "event_type": "TOOL_STARTED",
+            "collection_sequence_number": 3,
+            "observation_status": "MOCK",
+            "capture_coverage": {
+              "state": "COMPLETE",
+              "capture_mode": "metadata",
+              "redacted": false,
+              "truncated": false,
+              "gap": false
+            },
+            "trust_status": "SYNTHETIC_ASSUMED",
+            "evidence_integrity_status": "VERIFIED"
+          },
+          "trust_requirements": {
+            "trust_domain": "SYNTHETIC_TEST_ONLY",
+            "required_trust_status": "SYNTHETIC_ASSUMED",
+            "required_integrity_status": "VERIFIED",
+            "source_authenticity": "UNVERIFIED"
+          },
+          "provenance": {
+            "predicate_id": "ToolStarted@1.0.0",
+            "derivation_rule_id": "P15-TOOL-START-REPORTED",
+            "derivation_rule_version": "1.0.0",
+            "event_type": "TOOL_STARTED",
+            "native_order_used": false
+          }
+        }
+      ],
+      "trust_references": {
+        "trust_domain": "SYNTHETIC_TEST_ONLY",
+        "evidence_trust_status": "SYNTHETIC_ASSUMED",
+        "source_authenticity": "UNVERIFIED",
+        "authentication_claim": false
+      },
+      "coverage_context": {
+        "state": "COMPLETE_FOR_DECLARED_SCOPE",
+        "closed_world": true,
+        "synthetic_seal_verified": true,
+        "known_gap_count": 0,
+        "coverage_id": null,
+        "negative_claims_supported": false
+      },
+      "provenance": {
+        "derivation_rule_id": "P15-TOOL-START-REPORTED",
+        "derivation_rule_version": "1.0.0",
+        "selection_rule": "LEXICOGRAPHIC_STABLE_OPERATION_IDENTITY_THEN_EVENT_AND_FACT_REFERENCE",
+        "native_causality_inferred": false
+      },
+      "resource_usage": {
+        "witness_operation_count": 3,
+        "distinct_trusted_operation_count_observed": 8,
+        "input_event_count": 8,
+        "witness_state_bytes": 8344,
+        "witness_output_evidence_bytes": 8344,
+        "source_authenticity": "UNVERIFIED"
+      },
+      "completeness": "CARDINALITY_MINIMAL_FOR_POSITIVE_THRESHOLD",
+      "digest": "9acf36374d6f5dc9e78efadfde06a86d2231b8eb55b6eb01a6666ce33681bae4"
+    },
+    "verification": {
+      "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+      "verified": true,
+      "claim": "POSITIVE_COUNT_LOWER_BOUND",
+      "threshold": 2,
+      "lower_bound": 3,
+      "exact_total_count": false,
+      "source_authenticity": "UNVERIFIED",
+      "witness_bytes": 10220
+    },
+    "evidence_resolved_within_synthetic_fixture": true
+  },
+  "benchmark_summary": {
+    "comparison": [
+      {
+        "size": 100,
+        "samples": 5,
+        "canonical_truth_values": [
+          "TRUE"
+        ],
+        "canonical_statuses": [
+          "PARTIAL"
+        ],
+        "incremental_truth_values": [
+          "TRUE"
+        ],
+        "incremental_statuses": [
+          "PARTIAL"
+        ],
+        "witness_statuses": [
+          "VERIFIED_WITHIN_SYNTHETIC_CONTRACT"
+        ],
+        "canonical_model_b_time_ms": {
+          "samples": 5,
+          "median": 6.5574,
+          "p95": 6.6452,
+          "min": 6.4846,
+          "max": 6.6452
+        },
+        "incremental_time_ms": {
+          "samples": 5,
+          "median": 2.2495,
+          "p95": 2.2787,
+          "min": 2.1613,
+          "max": 2.2787
+        },
+        "phase_2_4_incremental_with_witness_time_ms": {
+          "samples": 5,
+          "median": 1.4049,
+          "p95": 1.4291,
+          "min": 1.388,
+          "max": 1.4291
+        },
+        "witness_construction_time_ms": {
+          "samples": 5,
+          "median": 0.3434,
+          "p95": 0.4482,
+          "min": 0.341,
+          "max": 0.4482
+        },
+        "witness_verification_time_ms": {
+          "samples": 5,
+          "median": 0.4298,
+          "p95": 0.4587,
+          "min": 0.3126,
+          "max": 0.4587
+        },
+        "witness_build_verify_time_ms": {
+          "samples": 5,
+          "median": 0.8122,
+          "p95": 0.8362,
+          "min": 0.7941,
+          "max": 0.8362
+        },
+        "real_ipc_time_ms": {
+          "samples": 5,
+          "median": 92.2087,
+          "p95": 93.9799,
+          "min": 91.2079,
+          "max": 93.9799
+        },
+        "witness_bytes": {
+          "samples": 5,
+          "median": 10777,
+          "p95": 10777,
+          "min": 10777,
+          "max": 10777
+        },
+        "diagnostic_trace_bytes": {
+          "samples": 5,
+          "median": 76614,
+          "p95": 76614,
+          "min": 76614,
+          "max": 76614
+        },
+        "actual_ipc_input_bytes": {
+          "samples": 5,
+          "median": 41321,
+          "p95": 41321,
+          "min": 41321,
+          "max": 41321
+        },
+        "max_frame_bytes": {
+          "samples": 5,
+          "median": 39484,
+          "p95": 39484,
+          "min": 39484,
+          "max": 39484
+        },
+        "output_bytes": {
+          "samples": 5,
+          "median": 37671,
+          "p95": 37672,
+          "min": 37669,
+          "max": 37672
+        },
+        "delivery_bytes": {
+          "samples": 5,
+          "median": 15309,
+          "p95": 15309,
+          "min": 15309,
+          "max": 15309
+        },
+        "delivery_pages": {
+          "samples": 5,
+          "median": 1,
+          "p95": 1,
+          "min": 1,
+          "max": 1
+        },
+        "parent_peak_rss_bytes": {
+          "samples": 5,
+          "median": 65536000,
+          "p95": 65781760,
+          "min": 65470464,
+          "max": 65781760
+        },
+        "child_peak_rss_bytes": {
+          "samples": 5,
+          "median": 56868864,
+          "p95": 56934400,
+          "min": 56836096,
+          "max": 56934400
+        },
+        "child_heap_bytes": {
+          "samples": 5,
+          "median": 6145872,
+          "p95": 6171776,
+          "min": 6145792,
+          "max": 6171776
+        },
+        "parent_writable_buffer_bytes": {
+          "samples": 5,
+          "median": 0,
+          "p95": 0,
+          "min": 0,
+          "max": 0
+        },
+        "parent_drain_wait_count": {
+          "samples": 5,
+          "median": 0,
+          "p95": 0,
+          "min": 0,
+          "max": 0
+        },
+        "max_in_flight_frames": {
+          "samples": 5,
+          "median": 1,
+          "p95": 1,
+          "min": 1,
+          "max": 1
+        },
+        "accepted_events": {
+          "samples": 5,
+          "median": 100,
+          "p95": 100,
+          "min": 100,
+          "max": 100
+        },
+        "canonical_limit_reached_rate": 0,
+        "incremental_limit_reached_rate": 0,
+        "witness_limit_reached_rate": 0,
+        "worker_limit_reached_rate": 0,
+        "incomplete_runs": 0
+      },
+      {
+        "size": 1000,
+        "samples": 5,
+        "canonical_truth_values": [
+          "TRUE"
+        ],
+        "canonical_statuses": [
+          "PARTIAL"
+        ],
+        "incremental_truth_values": [
+          "UNKNOWN"
+        ],
+        "incremental_statuses": [
+          "LIMIT_REACHED"
+        ],
+        "witness_statuses": [
+          "VERIFIED_WITHIN_SYNTHETIC_CONTRACT"
+        ],
+        "canonical_model_b_time_ms": {
+          "samples": 5,
+          "median": 34.8113,
+          "p95": 35.0984,
+          "min": 34.7752,
+          "max": 35.0984
+        },
+        "incremental_time_ms": {
+          "samples": 5,
+          "median": 13.747,
+          "p95": 13.8357,
+          "min": 13.728,
+          "max": 13.8357
+        },
+        "phase_2_4_incremental_with_witness_time_ms": {
+          "samples": 5,
+          "median": 10.0131,
+          "p95": 10.1098,
+          "min": 9.9436,
+          "max": 10.1098
+        },
+        "witness_construction_time_ms": {
+          "samples": 5,
+          "median": 0.3536,
+          "p95": 0.3794,
+          "min": 0.3473,
+          "max": 0.3794
+        },
+        "witness_verification_time_ms": {
+          "samples": 5,
+          "median": 0.3256,
+          "p95": 0.3384,
+          "min": 0.3095,
+          "max": 0.3384
+        },
+        "witness_build_verify_time_ms": {
+          "samples": 5,
+          "median": 0.7362,
+          "p95": 0.7566,
+          "min": 0.701,
+          "max": 0.7566
+        },
+        "real_ipc_time_ms": {
+          "samples": 5,
+          "median": 107.923,
+          "p95": 110.0121,
+          "min": 107.5547,
+          "max": 110.0121
+        },
+        "witness_bytes": {
+          "samples": 5,
+          "median": 10780,
+          "p95": 10780,
+          "min": 10780,
+          "max": 10780
+        },
+        "diagnostic_trace_bytes": {
+          "samples": 5,
+          "median": 761517,
+          "p95": 761517,
+          "min": 761517,
+          "max": 761517
+        },
+        "actual_ipc_input_bytes": {
+          "samples": 5,
+          "median": 397912,
+          "p95": 397912,
+          "min": 397912,
+          "max": 397912
+        },
+        "max_frame_bytes": {
+          "samples": 5,
+          "median": 50625,
+          "p95": 50625,
+          "min": 50625,
+          "max": 50625
+        },
+        "output_bytes": {
+          "samples": 5,
+          "median": 37692,
+          "p95": 37693,
+          "min": 37690,
+          "max": 37693
+        },
+        "delivery_bytes": {
+          "samples": 5,
+          "median": 15317,
+          "p95": 15317,
+          "min": 15317,
+          "max": 15317
+        },
+        "delivery_pages": {
+          "samples": 5,
+          "median": 1,
+          "p95": 1,
+          "min": 1,
+          "max": 1
+        },
+        "parent_peak_rss_bytes": {
+          "samples": 5,
+          "median": 115671040,
+          "p95": 115785728,
+          "min": 115343360,
+          "max": 115785728
+        },
+        "child_peak_rss_bytes": {
+          "samples": 5,
+          "median": 65191936,
+          "p95": 65224704,
+          "min": 65126400,
+          "max": 65224704
+        },
+        "child_heap_bytes": {
+          "samples": 5,
+          "median": 9976088,
+          "p95": 10073656,
+          "min": 8135840,
+          "max": 10073656
+        },
+        "parent_writable_buffer_bytes": {
+          "samples": 5,
+          "median": 101248,
+          "p95": 101248,
+          "min": 101248,
+          "max": 101248
+        },
+        "parent_drain_wait_count": {
+          "samples": 5,
+          "median": 3,
+          "p95": 3,
+          "min": 3,
+          "max": 3
+        },
+        "max_in_flight_frames": {
+          "samples": 5,
+          "median": 1,
+          "p95": 1,
+          "min": 1,
+          "max": 1
+        },
+        "accepted_events": {
+          "samples": 5,
+          "median": 1000,
+          "p95": 1000,
+          "min": 1000,
+          "max": 1000
+        },
+        "canonical_limit_reached_rate": 0,
+        "incremental_limit_reached_rate": 1,
+        "witness_limit_reached_rate": 0,
+        "worker_limit_reached_rate": 0,
+        "incomplete_runs": 0
+      },
+      {
+        "size": 10000,
+        "samples": 5,
+        "canonical_truth_values": [
+          "TRUE"
+        ],
+        "canonical_statuses": [
+          "PARTIAL"
+        ],
+        "incremental_truth_values": [
+          "UNKNOWN"
+        ],
+        "incremental_statuses": [
+          "LIMIT_REACHED"
+        ],
+        "witness_statuses": [
+          "VERIFIED_WITHIN_SYNTHETIC_CONTRACT"
+        ],
+        "canonical_model_b_time_ms": {
+          "samples": 5,
+          "median": 311.0316,
+          "p95": 317.7701,
+          "min": 309.6193,
+          "max": 317.7701
+        },
+        "incremental_time_ms": {
+          "samples": 5,
+          "median": 124.9028,
+          "p95": 126.0143,
+          "min": 122.3832,
+          "max": 126.0143
+        },
+        "phase_2_4_incremental_with_witness_time_ms": {
+          "samples": 5,
+          "median": 92.8446,
+          "p95": 94.5843,
+          "min": 91.4051,
+          "max": 94.5843
+        },
+        "witness_construction_time_ms": {
+          "samples": 5,
+          "median": 0.382,
+          "p95": 0.3958,
+          "min": 0.3626,
+          "max": 0.3958
+        },
+        "witness_verification_time_ms": {
+          "samples": 5,
+          "median": 0.344,
+          "p95": 0.3499,
+          "min": 0.3426,
+          "max": 0.3499
+        },
+        "witness_build_verify_time_ms": {
+          "samples": 5,
+          "median": 0.785,
+          "p95": 0.807,
+          "min": 0.7641,
+          "max": 0.807
+        },
+        "real_ipc_time_ms": {
+          "samples": 5,
+          "median": 219.8438,
+          "p95": 222.525,
+          "min": 218.4939,
+          "max": 222.525
+        },
+        "witness_bytes": {
+          "samples": 5,
+          "median": 10783,
+          "p95": 10783,
+          "min": 10783,
+          "max": 10783
+        },
+        "diagnostic_trace_bytes": {
+          "samples": 5,
+          "median": 7628520,
+          "p95": 7628520,
+          "min": 7628520,
+          "max": 7628520
+        },
+        "actual_ipc_input_bytes": {
+          "samples": 5,
+          "median": 3982565,
+          "p95": 3982565,
+          "min": 3982565,
+          "max": 3982565
+        },
+        "max_frame_bytes": {
+          "samples": 5,
+          "median": 50893,
+          "p95": 50893,
+          "min": 50893,
+          "max": 50893
+        },
+        "output_bytes": {
+          "samples": 5,
+          "median": 37717,
+          "p95": 37717,
+          "min": 37717,
+          "max": 37717
+        },
+        "delivery_bytes": {
+          "samples": 5,
+          "median": 15325,
+          "p95": 15325,
+          "min": 15325,
+          "max": 15325
+        },
+        "delivery_pages": {
+          "samples": 5,
+          "median": 1,
+          "p95": 1,
+          "min": 1,
+          "max": 1
+        },
+        "parent_peak_rss_bytes": {
+          "samples": 5,
+          "median": 376881152,
+          "p95": 377323520,
+          "min": 376291328,
+          "max": 377323520
+        },
+        "child_peak_rss_bytes": {
+          "samples": 5,
+          "median": 124420096,
+          "p95": 125288448,
+          "min": 124125184,
+          "max": 125288448
+        },
+        "child_heap_bytes": {
+          "samples": 5,
+          "median": 29089672,
+          "p95": 29103832,
+          "min": 29054512,
+          "max": 29103832
+        },
+        "parent_writable_buffer_bytes": {
+          "samples": 5,
+          "median": 101774,
+          "p95": 101774,
+          "min": 101774,
+          "max": 101774
+        },
+        "parent_drain_wait_count": {
+          "samples": 5,
+          "median": 34,
+          "p95": 34,
+          "min": 34,
+          "max": 34
+        },
+        "max_in_flight_frames": {
+          "samples": 5,
+          "median": 1,
+          "p95": 1,
+          "min": 1,
+          "max": 1
+        },
+        "accepted_events": {
+          "samples": 5,
+          "median": 10000,
+          "p95": 10000,
+          "min": 10000,
+          "max": 10000
+        },
+        "canonical_limit_reached_rate": 0,
+        "incremental_limit_reached_rate": 1,
+        "witness_limit_reached_rate": 0,
+        "worker_limit_reached_rate": 0,
+        "incomplete_runs": 0
+      }
+    ],
+    "same_rule_threshold": 2,
+    "sample_count": 15,
+    "benchmark_version": "phase-2.4-benchmark.v1"
+  },
+  "producer_authentication": "NOT_ESTABLISHED",
+  "consumer_receipt": "NOT_ESTABLISHED"
+}

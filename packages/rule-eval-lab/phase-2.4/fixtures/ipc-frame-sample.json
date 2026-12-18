@@ -1,0 +1,2064 @@
+[
+  {
+    "protocol_version": "bounded-window-input.v1",
+    "type": "BEGIN_WINDOW",
+    "window_id": "benchmark-count-100",
+    "scope": {
+      "session_id": "d1ecdb24-cb9f-4dfb-9d41-aac4beb2cc39",
+      "source_type": "codex_exec_json",
+      "connection_id": null,
+      "native_thread_id": "benchmark-thread",
+      "turn_id": "benchmark-turn"
+    },
+    "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+    "source_contract_version": "0.1.0",
+    "contract_registry_version": "source-contract-registry.v4",
+    "fact_projection": {
+      "predicate_id": "ToolStarted@1.0.0",
+      "derivation_rule_id": "P15-TOOL-START-REPORTED",
+      "derivation_rule_version": "1.0.0",
+      "event_type": "TOOL_STARTED"
+    },
+    "collector_epochs": [
+      "synthetic-fixture-epoch"
+    ],
+    "rule": {
+      "rule_id": "P15-PER-TURN-DISTINCT-OPERATION-COUNT",
+      "rule_version": "1.0.0",
+      "max_operation_count": 101
+    },
+    "expected_event_count": 100,
+    "expected_chunk_count": 4,
+    "trust_domain": "SYNTHETIC_TEST_ONLY",
+    "synthetic_trust_assertion": "SYNTHETIC_ASSUMED"
+  },
+  {
+    "protocol_version": "bounded-window-input.v1",
+    "type": "FACT_CHUNK",
+    "window_id": "benchmark-count-100",
+    "chunk_index": 0,
+    "scope": {
+      "session_id": "d1ecdb24-cb9f-4dfb-9d41-aac4beb2cc39",
+      "source_type": "codex_exec_json",
+      "connection_id": null,
+      "native_thread_id": "benchmark-thread",
+      "turn_id": "benchmark-turn"
+    },
+    "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+    "source_contract_version": "0.1.0",
+    "collector_epoch": "synthetic-fixture-epoch",
+    "event_count": 32,
+    "fact_count": 32,
+    "gap_count": 0,
+    "byte_count": 12447,
+    "facts": [
+      {
+        "event_id": "3e151a29-d499-4667-8460-772509faa4fb",
+        "fact_id": "rf-01eaf974770267f564796b7c071a245292298c0f353aed5e97dbcea4648d7dd4",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-17"
+        },
+        "collection_sequence_number": 17,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "ba02fc40-dd33-47fc-ad12-d77c87f94c2d",
+        "fact_id": "rf-035e90001f727b4469aba876deea38d3eb97126cde7a76bfa0c36c508ef0c7e5",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-48"
+        },
+        "collection_sequence_number": 48,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "59b65fa1-0eb8-4afe-a76c-8878dcdbdb9d",
+        "fact_id": "rf-061c10c638631a38693b7a986e3d414b857261fa59c730ef6deec167d28e1c5e",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-83"
+        },
+        "collection_sequence_number": 83,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "a9e8d409-0f13-4bbd-938d-cd33267fb194",
+        "fact_id": "rf-0b20cf8c1c14d0df908345aecc784c0412c696283b08468fb05a64aa5b8918a3",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-22"
+        },
+        "collection_sequence_number": 22,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "267ad7ce-df4f-4896-976e-f983fd061e69",
+        "fact_id": "rf-0bf870314aa1818ef027d5a099f986de05227e1c53b3b418c449043e943f15b1",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-68"
+        },
+        "collection_sequence_number": 68,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "0f508507-2f8f-4da4-a3d9-bc2261cafcf5",
+        "fact_id": "rf-0dfadb11dea178497ebb160c968959640902256049e5da009c23b58ee59b0728",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-73"
+        },
+        "collection_sequence_number": 73,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "288dfccb-484b-4cd3-9ab9-825632ca26dc",
+        "fact_id": "rf-116bd3b9abed369f95808d9727e4581c411c25819d0c8d523643dcd8e4da385c",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-5"
+        },
+        "collection_sequence_number": 5,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "c9cf84a0-a355-449a-89b5-eb43fe628fcd",
+        "fact_id": "rf-13a76e8b28e1f8d6643e81570e2caaba3cf4a5316ba27474e33db49ad4b4011a",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-74"
+        },
+        "collection_sequence_number": 74,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "a33b6539-1d4c-4864-a547-050bd515fccd",
+        "fact_id": "rf-14f4e3f4eedf797dd4eaa546184fd866cf7221ff1cac7fe4cbe7d69b3a9b9ba0",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-56"
+        },
+        "collection_sequence_number": 56,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "1f356ed1-41cf-40ed-b297-a7a3062f8cf4",
+        "fact_id": "rf-182cdaa22d3f981cd3a4c67293815e5034dbf957a4db6c4d73b02fc006ed0794",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-89"
+        },
+        "collection_sequence_number": 89,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "59acc080-2ec3-44d8-b422-91129c998bad",
+        "fact_id": "rf-1b3c07e8e360aae33003e5714f1e1714f8d74b56da4ca949b23b7856bd44aab6",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-61"
+        },
+        "collection_sequence_number": 61,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "bf060428-5d89-4b1d-8ebd-4306c3898af6",
+        "fact_id": "rf-1c8133d0704aa4e2e35b7db2fbc23ed79d47a14ab6fada607cb4b0d6661e5983",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-18"
+        },
+        "collection_sequence_number": 18,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "dbfbe68d-dc54-4233-95d4-b0229ac1c39a",
+        "fact_id": "rf-1d5828f7e5e8af9737c790fdbc5000f70150dfbb059e370896154e2d46d9cb0a",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-87"
+        },
+        "collection_sequence_number": 87,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "dea388c6-614d-4b90-b802-2da86c0b1d54",
+        "fact_id": "rf-1eef5ee4e25a5d88116c651ee8b338e1706ace02c1ec2acc665ae2b0c2a5885f",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-70"
+        },
+        "collection_sequence_number": 70,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "c179f8af-84d9-4fc6-a6d4-ba64423d5718",
+        "fact_id": "rf-1f7119cd9679e50f70066763ffc1105fee180c4fc710b58003bcb73cd2cac26c",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-51"
+        },
+        "collection_sequence_number": 51,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "ae81db11-5fdc-4818-a67d-91676aa39857",
+        "fact_id": "rf-20946098d1b7a4f1d7edc2b0deda0a5f439ee002312e1598c94897d51bbca854",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-26"
+        },
+        "collection_sequence_number": 26,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "51838a5b-c042-442a-bd0c-d0fa9b3ba36e",
+        "fact_id": "rf-21e9fa2afde457d5b6309f3e057b42baa6601408f431697d30801a5e025ba8be",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-85"
+        },
+        "collection_sequence_number": 85,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "80c70760-3d2b-47bf-be07-0bc7e340313d",
+        "fact_id": "rf-245219ead9c7fa5c22f5ef6f92d516f8cb0da1cf061dfcafc9d31350e40a3607",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-57"
+        },
+        "collection_sequence_number": 57,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "a32542c5-1544-45af-85c8-dfce86e192b7",
+        "fact_id": "rf-293360925981218c44abe00ad91687173f5ed88b2682e82dbb81839ba306bfb4",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-20"
+        },
+        "collection_sequence_number": 20,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "6e3fc695-c7e0-4bc8-accc-c395969d6c31",
+        "fact_id": "rf-2d8b1abfda922fcbad59bf6fdc909e44840e49c8bb5a796150a16b52aef1371c",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-86"
+        },
+        "collection_sequence_number": 86,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "5262be7b-84b4-4d84-b9e2-e6c046d18b30",
+        "fact_id": "rf-2e208085a12418f5eaf16980f76d232f651df98ca7c81ab2ee62dd2c32546ac0",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-63"
+        },
+        "collection_sequence_number": 63,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "afeff1d1-193e-43f3-8a3c-ef3d7e9c98e5",
+        "fact_id": "rf-2e41c5c5d48398cfe8ab2514df317542b56c9321ef3751ee1f1b9615f306a433",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-90"
+        },
+        "collection_sequence_number": 90,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "73c8a67d-9abe-497e-b86e-f033a54cc302",
+        "fact_id": "rf-306a646b1d43db7cd94fe0fcf2f46bf12109296247c7d645cf701d95f85d2e33",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-75"
+        },
+        "collection_sequence_number": 75,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "9bcc0171-29df-4d81-a255-8a258ea447fd",
+        "fact_id": "rf-34209d34baee66b71cdee78648cea827390aa8e9f9f6d5044714cda7eb979905",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-31"
+        },
+        "collection_sequence_number": 31,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "63a05a91-1c0c-4c44-be91-a23083ca3f47",
+        "fact_id": "rf-385a71098f68fee27625f182197142adf1e35ff98f86eba5c3196aad49da3aac",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-59"
+        },
+        "collection_sequence_number": 59,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "504b6d59-ab0c-4a09-9a0e-7b16aefe1f94",
+        "fact_id": "rf-39ac52ae80041245f1c3874672a0869b5cb12f6aa3574166e4aacb04e8d189f5",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-34"
+        },
+        "collection_sequence_number": 34,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "81cd9ba1-1842-422d-b2f7-92c78f22d4d6",
+        "fact_id": "rf-3c50a1d48b45d2a08790c23d3a361c33fc2e441b58b3033c75246b2661be765c",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-41"
+        },
+        "collection_sequence_number": 41,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "72ab04cf-d050-4d13-96b7-e49ae9955abf",
+        "fact_id": "rf-3ebd560fadd288b16d363a259981e8ef0ea1fad11214743c7f731ab24eab6927",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-96"
+        },
+        "collection_sequence_number": 96,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "e6747123-a004-4f14-9eda-f63e697b2cf6",
+        "fact_id": "rf-41f22101f2fb2c09c3d3001e4f774b4c401acc72c2fdcc08f1343786d79c1b3d",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-78"
+        },
+        "collection_sequence_number": 78,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "0bee10d3-d2a7-4ceb-b238-03eee6d98991",
+        "fact_id": "rf-421084ef2c6368dca79af57f7276c8f918ec70237b35ed7c0d46d7c7cbe5e603",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-60"
+        },
+        "collection_sequence_number": 60,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "4b56ec4a-8f52-4b5e-810c-3dc5f38f2dcc",
+        "fact_id": "rf-43a25c1ac34f64b38a6abb87ab74608d5fd318b0aba0135d7cfb7fe2c1660fce",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-53"
+        },
+        "collection_sequence_number": 53,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "80cee42f-988c-46ab-84f2-eb8e0f0d5f16",
+        "fact_id": "rf-4ab6bc740aba4640f54fbcbcccee2a4d85146e97e8347374de6d4497557248f8",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-30"
+        },
+        "collection_sequence_number": 30,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      }
+    ],
+    "digest": "795db17f9ebf870f8f62bd9b2a8b891eb79bb3cc019cd12bc1dd8393fa2f4caa"
+  },
+  {
+    "protocol_version": "bounded-window-input.v1",
+    "type": "FACT_CHUNK",
+    "window_id": "benchmark-count-100",
+    "chunk_index": 1,
+    "scope": {
+      "session_id": "d1ecdb24-cb9f-4dfb-9d41-aac4beb2cc39",
+      "source_type": "codex_exec_json",
+      "connection_id": null,
+      "native_thread_id": "benchmark-thread",
+      "turn_id": "benchmark-turn"
+    },
+    "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+    "source_contract_version": "0.1.0",
+    "collector_epoch": "synthetic-fixture-epoch",
+    "event_count": 32,
+    "fact_count": 32,
+    "gap_count": 0,
+    "byte_count": 12445,
+    "facts": [
+      {
+        "event_id": "088071ad-d8f2-4102-b0d3-1bbe2cb4ac64",
+        "fact_id": "rf-4f7d8dea0c34c23666ccddd8d557c6242c925e142521053e271bc5a8952fa265",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-52"
+        },
+        "collection_sequence_number": 52,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "859f0e9a-3d3f-4bbe-aefa-43ff2de33493",
+        "fact_id": "rf-5235fe07271fa11396d0ab7aa5a0e711bb616057a3cb5de8ac7513abbdff25a3",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-66"
+        },
+        "collection_sequence_number": 66,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "848099bd-2c80-41f5-a56e-71d0a49ee785",
+        "fact_id": "rf-536e4bbdb7f7636af8248e96cc0b8f970072fa0a3d5046c92f31ec73a1954b80",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-97"
+        },
+        "collection_sequence_number": 97,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "c5119442-2698-4f51-9509-ccb415448e62",
+        "fact_id": "rf-59e6928a77a5c95d7c218bc32d0681276df98b345cb140f37d72a72506b38c05",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-16"
+        },
+        "collection_sequence_number": 16,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "8e34e9e4-5931-49c6-8ef2-40ee9a7beb02",
+        "fact_id": "rf-5ff96bc4d10a75b7e0b0c99d77fce39757115dcf7c6ed3b25f3115174e3980dd",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-39"
+        },
+        "collection_sequence_number": 39,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "3fa466f4-8a3f-433f-a8a6-92fc08945d03",
+        "fact_id": "rf-69778afc859f851725cb488e83b1d233582b61743125722270f94bd5b37a4581",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-42"
+        },
+        "collection_sequence_number": 42,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "464ddf33-217e-47ac-b21c-97efff07197c",
+        "fact_id": "rf-6d441b063e6977502f01cecd834f0195ab55a8103b7bb818e37eeaa73ee4bc83",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-62"
+        },
+        "collection_sequence_number": 62,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "8272ee79-c0fd-4d62-9033-a3dad2a825f6",
+        "fact_id": "rf-6d79874009e3875eb2291dca9f93583f4101de06750881b424c4a43c0689f0c0",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-76"
+        },
+        "collection_sequence_number": 76,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "64ada0fe-2574-4f40-ae70-a5c55e00fe9a",
+        "fact_id": "rf-700a726d93349369a38e59c0ec499063cdca58f21f0773336e7934b0fa648d15",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-71"
+        },
+        "collection_sequence_number": 71,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "0528b710-38a2-4e42-9248-ec749537f4c2",
+        "fact_id": "rf-729b11389acc0c5e136de18436a16dfeaf9337f70cb69711caaf0db990e32a56",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-40"
+        },
+        "collection_sequence_number": 40,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "29e6757a-5673-4105-a31f-3aa1c96eb7eb",
+        "fact_id": "rf-7a402af48d2070e69f002fecde002dd429084d74a9aaa3227de639b7520ba5df",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-54"
+        },
+        "collection_sequence_number": 54,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "ba295f4c-53a4-4d2f-9359-44ddf5250513",
+        "fact_id": "rf-7c27ac150c32b516ddaec3978c36954d7d71383644e3fe472af5fefd2b17cb96",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-6"
+        },
+        "collection_sequence_number": 6,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "a74a61ac-4e18-4a6b-9fff-063a4c0d58e0",
+        "fact_id": "rf-7c4196f98b0a1f310213b0c7f03eb6e93d037b20c00e1a14b0e5bff6cbe4e9e9",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-80"
+        },
+        "collection_sequence_number": 80,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "b146e764-2ec6-4976-95d8-d4c776b737f6",
+        "fact_id": "rf-7e0a1da88b646b60b2ef379f76c9ad81beb9bee279cc8dd3e82e224c6d4bd5b0",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-14"
+        },
+        "collection_sequence_number": 14,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "9a0fb1da-9fb0-461d-8745-a036473a893a",
+        "fact_id": "rf-81599f58f67f57b8bdca634481ef951aedb8052ca365a7419655e18890edf36a",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-93"
+        },
+        "collection_sequence_number": 93,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "3a951153-94e7-4264-8236-e4cd9f137bd9",
+        "fact_id": "rf-81ba8085ce0b6f17b2e57c9bc492ab7654e931a7af23451c8f575915f7fcf893",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-100"
+        },
+        "collection_sequence_number": 100,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "326cdac0-edc4-4ef6-a636-9a72799f25a7",
+        "fact_id": "rf-82f73ab9fb92810d71f495e7fb4f95cfef7ae1e0fc6bc34e45bfbd529aaf0be8",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-64"
+        },
+        "collection_sequence_number": 64,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "44f7f250-21b5-462b-9100-01237a633867",
+        "fact_id": "rf-892ee3921c25f81c63df809aa894300bc1e3a880f644ea97d0acbff21fb57860",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-13"
+        },
+        "collection_sequence_number": 13,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "f331fb18-07fa-4411-9862-3b222165dad6",
+        "fact_id": "rf-8bad22e4368ed5f28e8e74ca8f52709701aabc3bad7791bbbc9f522186b30c7e",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-1"
+        },
+        "collection_sequence_number": 1,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "15490a4f-14d9-4f55-970a-b7d35aa7fbf7",
+        "fact_id": "rf-8dbf4f162552b04ab667df48e91efe14713f8d623f355dabc9c741e0f5c16a20",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-65"
+        },
+        "collection_sequence_number": 65,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "fcfe6109-c08b-41df-a292-09a3b3681992",
+        "fact_id": "rf-9119a2e6a1718434eae445d081bb8b8cca47b68c41dfe71fbeda26abcbda1599",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-99"
+        },
+        "collection_sequence_number": 99,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "db7d12df-7dae-4e14-bbd2-82701d7a01b8",
+        "fact_id": "rf-91305ca6b633938d1e8f82fa41758a704c4e940b62a6f0ae8e5c2dcb8715e12b",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-46"
+        },
+        "collection_sequence_number": 46,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "894cd2a0-e489-4595-859e-1089e3114535",
+        "fact_id": "rf-952f445d9eaed98c2318620a9fe6abd3ace46eac75b534ef461342ed66418ca3",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-28"
+        },
+        "collection_sequence_number": 28,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "06f4bdbe-f068-4a4b-b233-30023fbf3ad9",
+        "fact_id": "rf-976a8788b860f6680007f026e785896b31e308ae6dc0ad5224be054cb55043f2",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-45"
+        },
+        "collection_sequence_number": 45,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "4923ebae-8289-4883-b563-f223ab440b9f",
+        "fact_id": "rf-9797766d0c10ae40f2be2ba2e4560cf976b1012220c347e86d9f524edb84e417",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-19"
+        },
+        "collection_sequence_number": 19,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "443510d7-a2a5-41a6-a0f0-2c82e3604ec8",
+        "fact_id": "rf-9a602ce99b04fe15af2022ec18415f865f7ce2b0c9a0d719dfc33cdbb6e4adfa",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-94"
+        },
+        "collection_sequence_number": 94,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "f2ff1605-a7d6-45a3-942d-3c3cb41991b1",
+        "fact_id": "rf-9adbfc1c8fbf0a2b4a6b313b889bf62d908361888ccac988135016522f79ac8f",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-23"
+        },
+        "collection_sequence_number": 23,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "ecb410f4-f656-4cfb-b8fb-912716e1c06e",
+        "fact_id": "rf-9bcd568456155575d0e18e043e22d34d8ed7e2839944138333cede8ad979488b",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-32"
+        },
+        "collection_sequence_number": 32,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "fb7b7d38-b868-4793-b64e-9fe811198b45",
+        "fact_id": "rf-9c2569856a47555978f4199ae68b32f1749ee6856b101ab167b2640fe4ad5295",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-98"
+        },
+        "collection_sequence_number": 98,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "33d295d4-0b28-4518-95a8-78b3d7da3573",
+        "fact_id": "rf-9c6ecd6f2c1a3447f6e852a6987150e20040eb58066f58e2424c786b80e42a32",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-36"
+        },
+        "collection_sequence_number": 36,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "427cb7d5-19c2-4f3c-97fe-040625f38e3f",
+        "fact_id": "rf-9f54f10353eafa89dc405f37873dd4bf2631268772aa610c165d34cf0f6cb26a",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-3"
+        },
+        "collection_sequence_number": 3,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "d7383b17-326b-401d-b0d8-f096a3f5c1e7",
+        "fact_id": "rf-a010b2316b0d18bb44348b2603d0a75ed7439772247b3b936b948f596b0a6a8b",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-27"
+        },
+        "collection_sequence_number": 27,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      }
+    ],
+    "digest": "21732ecb1d638212b609fa93cea2b1342af04f18fd61cf1e284858ff047dd4e1"
+  },
+  {
+    "protocol_version": "bounded-window-input.v1",
+    "type": "FACT_CHUNK",
+    "window_id": "benchmark-count-100",
+    "chunk_index": 2,
+    "scope": {
+      "session_id": "d1ecdb24-cb9f-4dfb-9d41-aac4beb2cc39",
+      "source_type": "codex_exec_json",
+      "connection_id": null,
+      "native_thread_id": "benchmark-thread",
+      "turn_id": "benchmark-turn"
+    },
+    "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+    "source_contract_version": "0.1.0",
+    "collector_epoch": "synthetic-fixture-epoch",
+    "event_count": 32,
+    "fact_count": 32,
+    "gap_count": 0,
+    "byte_count": 12441,
+    "facts": [
+      {
+        "event_id": "31ad33b2-77d8-4244-b529-b8bc63ba3591",
+        "fact_id": "rf-a0d78e5d7f32e259cc27e49de27181d7f46db733bcf6f2ca41d8938dbab776c3",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-92"
+        },
+        "collection_sequence_number": 92,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "4529e090-978a-42bf-b10c-d48dc74795df",
+        "fact_id": "rf-a0db9014845ffe8ac5fd9901721db2bd0d09035fa2cd30d5ccf014a6f48c5578",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-72"
+        },
+        "collection_sequence_number": 72,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "f0621d78-2cd2-4bb0-8ce6-b04fa99f2a3c",
+        "fact_id": "rf-a2ab1bd8d5496d3635c7664c6c054af6307c731fe037f66926c64573c9857263",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-69"
+        },
+        "collection_sequence_number": 69,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "1c0c6bc7-cb41-4a38-b824-b526a045676c",
+        "fact_id": "rf-a8f7980b8e178f87b7480d6d6f85ce3d70d57aefceedb7d530eb26739003633b",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-35"
+        },
+        "collection_sequence_number": 35,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "cef07610-1c00-41f3-b791-40d9146b386d",
+        "fact_id": "rf-aceb26795a0f92cd986c80f0bf2e840f78a08385afbc31bf47d87f9c2d24b910",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-47"
+        },
+        "collection_sequence_number": 47,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "61596901-891e-40fc-9e8f-90c28c39da40",
+        "fact_id": "rf-ad3d49e689689328587b0a945743c5f1368268a45a386dcc82d4e4183b2cf7e6",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-58"
+        },
+        "collection_sequence_number": 58,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "888001dc-69a2-44e4-a7e4-5313cffb332f",
+        "fact_id": "rf-af8a3c495b0db0089e82e47786f516e7fc7d7cd7eef33ec450524041717b0229",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-9"
+        },
+        "collection_sequence_number": 9,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "94271172-f276-40ac-b27e-a5b26df69f27",
+        "fact_id": "rf-aff692840fdb64c0c98e089a28723b73460a6c7a18d4b3c8d430dfa6c93f6167",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-12"
+        },
+        "collection_sequence_number": 12,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "fc8c35ea-c5f5-4280-bb7d-066be779e722",
+        "fact_id": "rf-b1b82fb0d75f6415a7ffbb146c8b28362aa6f60fd28b79b184eb48273dcd4a5f",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-88"
+        },
+        "collection_sequence_number": 88,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "5bc8807d-6159-4975-94a3-623ca14ce8fd",
+        "fact_id": "rf-b4d5ef92147e48c783ddbe92f771610f6915f230e351c6aa31acd7a4981a2500",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-49"
+        },
+        "collection_sequence_number": 49,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "d3b656d3-acb8-4215-876e-3a5dd8ecf6c2",
+        "fact_id": "rf-b5873bc549e09581823d7b3abe229fe333824b1e6cb8c25229f694827ded9847",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-10"
+        },
+        "collection_sequence_number": 10,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "ecf163a8-fc50-42a9-a28b-39cf992c2884",
+        "fact_id": "rf-b93c084031071187e23c195a9304d4f64e697600a31dd3d2a6848a4ad48dadf6",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-25"
+        },
+        "collection_sequence_number": 25,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "5e4a85d8-4f6d-4a32-8b2b-e6458b168b58",
+        "fact_id": "rf-c233a75e9b053665b88823b7472577ba519428d99a8227c6f181bf383038412d",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-84"
+        },
+        "collection_sequence_number": 84,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "8d3502c1-a072-46b6-835a-47dfaed5ec2d",
+        "fact_id": "rf-c30617e9b71e58fac3166613a33e4a281d794ddd78dd965e22c7cd3db01a6112",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-37"
+        },
+        "collection_sequence_number": 37,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "7033a25d-fded-4aff-ad5a-8ae2e00009c2",
+        "fact_id": "rf-c60e64cf5c0226d2f61bbd7ec605f01c38c8adba45697d8b2027988a7bd4eac7",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-43"
+        },
+        "collection_sequence_number": 43,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "e36d6667-fa34-4ad8-ba97-2c3d601969dd",
+        "fact_id": "rf-ca8cb3c60eceb8c7822a1e39f09cd791cf6072fbeb629de045fcc5de9fd02e59",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-55"
+        },
+        "collection_sequence_number": 55,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "a58f860d-3dbd-483b-9e96-0008a5ed581c",
+        "fact_id": "rf-ca9e1f76793c54c3678dd3eb4f23afd45b3b42ecabd5a7645af7dccc4a579821",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-29"
+        },
+        "collection_sequence_number": 29,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "ea753780-bf84-4198-979e-166d2e7d73c9",
+        "fact_id": "rf-cff6631bf0a665a90b2c9b965a064e72fefa43ffe68fd2ab011bd33b9796f6fc",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-67"
+        },
+        "collection_sequence_number": 67,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "ebbcc303-6449-434c-b510-ed080981bd65",
+        "fact_id": "rf-d5fb8da337e8518bf47d81ee755d60d31c53d7c29e60ce110b333a08311179ed",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-38"
+        },
+        "collection_sequence_number": 38,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "a4a7e86b-4531-4921-a467-c9c878b21a64",
+        "fact_id": "rf-dd32631cf0cfe1ecb595838726ecbd0b7cdbb5966ef0c864b0ef8bd5711ee9d3",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-33"
+        },
+        "collection_sequence_number": 33,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "37cf112d-a500-4bfa-b0e0-933183a78a6b",
+        "fact_id": "rf-dda1b4f11b7f35ab700237ab0567048b3622a5f6f9afa9decebfe0ba31c7c103",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-91"
+        },
+        "collection_sequence_number": 91,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "6130b1df-b62f-4a8d-b9e9-ba9b3addd093",
+        "fact_id": "rf-df44fa2a6949c008766f5c38ef64ce009b124ac5c4b24f8349c4c9b1c90630c4",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-21"
+        },
+        "collection_sequence_number": 21,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "6a50f4ed-6967-46c8-8f41-fb6378bf5d58",
+        "fact_id": "rf-e0ff4bfe729a5e7aa32d9f6f976b080d70aa315f45ef42e456d6eff32a9d7d85",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-50"
+        },
+        "collection_sequence_number": 50,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "7e96aa6c-fc58-48f7-a6fe-0a9fbd4abcc7",
+        "fact_id": "rf-e13831e8e37b2336dd5b19136ad29ee897129084b937b4bac3d566b040992714",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-15"
+        },
+        "collection_sequence_number": 15,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "a06de25d-2495-416b-8993-19a238f5dfba",
+        "fact_id": "rf-e3c17831c68d3cd555e18f77643cab249a49be55eba1ef5b5143a3bb55cae259",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-11"
+        },
+        "collection_sequence_number": 11,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "97ffab63-eb2f-4d2c-8f3d-61ac38fc2f03",
+        "fact_id": "rf-e59788d304fc3cf8d2d60ad946ff2183d1273b0b9c2b5271c7fb845acdb701dd",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-4"
+        },
+        "collection_sequence_number": 4,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "65674cb7-c1c0-4a51-a0e7-cdd04df9e78a",
+        "fact_id": "rf-e6dc4aebc66d8538f75e72378a1240d96d44e5f8c349e4b07d979e7c5667905a",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-7"
+        },
+        "collection_sequence_number": 7,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "79b271fc-f3f4-4ec5-b38b-09230c628bae",
+        "fact_id": "rf-e9b4ad5aff9a9d1d800dc89b6209dd7aaca3a65445cc4b9bc44134dc71ba5708",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-44"
+        },
+        "collection_sequence_number": 44,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "a8332794-b498-49be-b5d0-15a84b289a6e",
+        "fact_id": "rf-ee16268f38ed47f1d2418dc1ee328231799de52d294ebccbd611fda37d036dec",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-79"
+        },
+        "collection_sequence_number": 79,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "73511ed4-d041-4c40-b687-230222b51de8",
+        "fact_id": "rf-f28c1f6d4498d02ee70456e022a139a0b13ffd8283d5d036ab64d14d8aaef88f",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-82"
+        },
+        "collection_sequence_number": 82,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "958be108-5a25-4f74-8384-222cc028f58d",
+        "fact_id": "rf-f2e8b390c891ad55e31516e817c660354b6a405268e3c75ba157346befd8aae4",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-8"
+        },
+        "collection_sequence_number": 8,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "947fd757-aff6-4057-b3c6-11794bbcf40c",
+        "fact_id": "rf-f540effcdf828de99d3e6294ca2d1f831dd2630c65f3fcb04accc15dd84f8501",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-81"
+        },
+        "collection_sequence_number": 81,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      }
+    ],
+    "digest": "fc494c9fdb38d743d108ba6aec68307c09814a88a70d5ae976fa9e601dc3ad7b"
+  },
+  {
+    "protocol_version": "bounded-window-input.v1",
+    "type": "FACT_CHUNK",
+    "window_id": "benchmark-count-100",
+    "chunk_index": 3,
+    "scope": {
+      "session_id": "d1ecdb24-cb9f-4dfb-9d41-aac4beb2cc39",
+      "source_type": "codex_exec_json",
+      "connection_id": null,
+      "native_thread_id": "benchmark-thread",
+      "turn_id": "benchmark-turn"
+    },
+    "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+    "source_contract_version": "0.1.0",
+    "collector_epoch": "synthetic-fixture-epoch",
+    "event_count": 4,
+    "fact_count": 4,
+    "gap_count": 0,
+    "byte_count": 1555,
+    "facts": [
+      {
+        "event_id": "eb621f40-9b09-46d2-83c1-7e02fd04b4ae",
+        "fact_id": "rf-f6272ca5a733aedcd6372c476226be9732da51e037afa2f953c7c9bb63b62e8b",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-2"
+        },
+        "collection_sequence_number": 2,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "a6976d94-332e-44b9-8199-9fec98e93109",
+        "fact_id": "rf-faa4f2bd62ff16f1d122206101c5ffc560e166943661e7bd9cef00f6ea28de7c",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-24"
+        },
+        "collection_sequence_number": 24,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "07dd3f6b-3b95-4e9d-a21b-e64ff6013f00",
+        "fact_id": "rf-fb093ffac48e937af08c7c2c6a732ccb86f81d326b4806d98acae3fc88b3e0f4",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-95"
+        },
+        "collection_sequence_number": 95,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      },
+      {
+        "event_id": "df5cbc5f-279a-493c-9bf7-b4ddb07c8182",
+        "fact_id": "rf-feb02161b2804f345914ceaf1ebccb38e7bd4f6e9470a95be2ac6f75b3323234",
+        "operation_identity": {
+          "kind": "item_id",
+          "id": "generated-op-77"
+        },
+        "collection_sequence_number": 77,
+        "observation_status": "MOCK",
+        "capture_coverage": [
+          "UNKNOWN",
+          "metadata",
+          false,
+          false,
+          false
+        ],
+        "trust_status": "SYNTHETIC_ASSUMED",
+        "evidence_integrity_status": "VERIFIED"
+      }
+    ],
+    "digest": "9b1221faecfad1346b0ff097dae995c2ceb23c181d19166fe55c2b993b4fbd7a"
+  },
+  {
+    "protocol_version": "bounded-window-input.v1",
+    "type": "END_WINDOW",
+    "window_id": "benchmark-count-100",
+    "chunk_count": 4,
+    "event_count": 100,
+    "gap_chunk_count": 0,
+    "gap_count": 0,
+    "header_digest": "998bf58a2016018ce3645b6b4e58c6c3b4cee64769102510bd4f1fe2831ecb4f",
+    "chunk_digests": [
+      "795db17f9ebf870f8f62bd9b2a8b891eb79bb3cc019cd12bc1dd8393fa2f4caa",
+      "21732ecb1d638212b609fa93cea2b1342af04f18fd61cf1e284858ff047dd4e1",
+      "fc494c9fdb38d743d108ba6aec68307c09814a88a70d5ae976fa9e601dc3ad7b",
+      "9b1221faecfad1346b0ff097dae995c2ceb23c181d19166fe55c2b993b4fbd7a"
+    ],
+    "coverage": {
+      "state": "COMPLETE_FOR_DECLARED_SCOPE",
+      "closed_world": true,
+      "synthetic_seal": true,
+      "gap_ledger_status": "NOT_REQUIRED_SYNTHETIC_FIXTURE",
+      "coverage_id": "coverage-a2fab17672a1535e882ccd23",
+      "fields": [
+        "operation_key",
+        "tool_class"
+      ],
+      "predicate": "ToolStarted",
+      "assertion_authority": "SYNTHETIC_FIXTURE_AUTHORED",
+      "observation_window": {
+        "start_collection_sequence": 1,
+        "end_collection_sequence": 100
+      },
+      "limitations": [
+        "Researcher-authored premise for this synthetic fixture only; not a runtime completeness guarantee."
+      ]
+    },
+    "manifest_digest": "7eeb85ca1fc0a6eb0ac6bed02c296f6cd16205ce12334c10155773f91adf3a7f"
+  }
+]

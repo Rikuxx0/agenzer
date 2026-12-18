@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agenzer.invalid/research/bounded-evidence-delivery.v1.schema.json",
+  "title": "Phase 2.3 bounded evidence delivery frame",
+  "description": "Pages and manifest are content-digested for integrity, not producer authentication. A caller must pin the manifest digest independently before asserting delivery completeness.",
+  "oneOf": [
+    { "$ref": "#/$defs/page" },
+    { "$ref": "#/$defs/manifest" }
+  ],
+  "$defs": {
+    "reference": {
+      "type": "object",
+      "required": ["record_id", "record_type"],
+      "properties": {
+        "record_id": { "type": "string", "minLength": 1 },
+        "record_type": { "enum": ["EVENT", "FACT", "TRUST", "COVERAGE", "GAP", "RULE_RESULT", "POLICY", "SOURCE_CONTRACT"] },
+        "collector_epoch": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "record": {
+      "type": "object",
+      "required": ["record_type", "record_id", "scope", "references", "payload", "record_digest"],
+      "properties": {
+        "record_type": { "enum": ["EVENT", "FACT", "TRUST", "COVERAGE", "GAP", "RULE_RESULT", "POLICY", "SOURCE_CONTRACT"] },
+        "record_id": { "type": "string", "minLength": 1 },
+        "scope": {
+          "type": "object",
+          "required": ["session_id", "source_contract_id", "source_contract_version", "collector_epoch"],
+          "properties": {
+            "session_id": { "type": "string", "minLength": 1 },
+            "source_contract_id": { "type": "string", "minLength": 1 },
+            "source_contract_version": { "type": "string", "minLength": 1 },
+            "collector_epoch": { "type": "string", "minLength": 1 }
+          },
+          "additionalProperties": true
+        },
+        "references": { "type": "array", "items": { "$ref": "#/$defs/reference" } },
+        "payload": { "type": "object" },
+        "record_digest": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": true
+    },
+    "page": {
+      "type": "object",
+      "required": ["delivery_protocol_version", "analysis_id", "window_id", "result_id", "page_index", "page_type", "record_count", "records", "previous_page_digest", "page_bytes", "page_digest"],
+      "properties": {
+        "delivery_protocol_version": { "const": "bounded-evidence-delivery.v1" },
+        "analysis_id": { "type": "string", "minLength": 1 },
+        "window_id": { "type": "string", "minLength": 1 },
+        "result_id": { "type": "string", "minLength": 1 },
+        "page_index": { "type": "integer", "minimum": 0, "maximum": 63 },
+        "page_type": { "type": "string", "minLength": 1 },
+        "record_count": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "records": { "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/record" } },
+        "previous_page_digest": { "type": ["string", "null"] },
+        "page_bytes": { "type": "integer", "minimum": 1, "maximum": 65536 },
+        "page_digest": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "manifest": {
+      "type": "object",
+      "required": ["delivery_protocol_version", "analysis_id", "window_id", "result_id", "page_count", "record_count", "total_bytes", "total_references", "page_digests", "final_page_digest", "reference_resolution_status", "manifest_digest"],
+      "properties": {
+        "delivery_protocol_version": { "const": "bounded-evidence-delivery.v1" },
+        "analysis_id": { "type": "string", "minLength": 1 },
+        "window_id": { "type": "string", "minLength": 1 },
+        "result_id": { "type": "string", "minLength": 1 },
+        "page_count": { "type": "integer", "minimum": 0, "maximum": 64 },
+        "record_count": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "total_bytes": { "type": "integer", "minimum": 0, "maximum": 1048576, "description": "Page bytes excluding the serialized manifest." },
+        "total_references": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "page_digests": { "type": "array", "maxItems": 64, "items": { "type": "string", "minLength": 1 } },
+        "final_page_digest": { "type": ["string", "null"] },
+        "reference_resolution_status": { "const": "RESOLVED" },
+        "manifest_digest": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    }
+  }
+}

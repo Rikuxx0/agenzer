@@ -36,12 +36,12 @@ test('Codex 0.177.4 interrupted turn status stays distinct from failure', () => 
   const events = [], sessionId = crypto.randomUUID();
   const adapter = new CodexAppServerAdapter({ sessionId, captureMode: 'metadata', connectionId: 'connection-interrupt' }, event => events.push(event));
   adapter.consume({ id: 1, method: 'turn/start', params: { threadId: 'thread-main', input: [{ type: 'text', text: 'test' }] } }, 'client_to_server');
-  adapter.consume({ method: 'turn/started', params: { threadId: 'thread-main', turn: { id: 'turn-main', status: 'inProgress' } } }, 'server_to_client');
-  adapter.consume({ method: 'turn/started', params: { threadId: 'thread-helper', turn: { id: 'turn-helper', status: 'inProgress' } } }, 'server_to_client');
-  adapter.consume({ method: 'turn/completed', params: { threadId: 'thread-main', turn: { id: 'turn-main', status: 'interrupted' } } }, 'server_to_client');
-  adapter.consume({ method: 'turn/completed', params: { threadId: 'thread-helper', turn: { id: 'turn-helper', status: 'failed' } } }, 'server_to_client');
+  adapter.consume({ method: 'turn/started', params: { threadId: 'thread-main', turn: { id: 'turn-main', items: [], status: 'inProgress' } } }, 'server_to_client');
+  adapter.consume({ method: 'turn/started', params: { threadId: 'thread-helper', turn: { id: 'turn-helper', items: [], status: 'inProgress' } } }, 'server_to_client');
+  adapter.consume({ method: 'turn/completed', params: { threadId: 'thread-main', turn: { id: 'turn-main', items: [], status: 'interrupted' } } }, 'server_to_client');
+  adapter.consume({ method: 'turn/completed', params: { threadId: 'thread-helper', turn: { id: 'turn-helper', items: [], status: 'failed' } } }, 'server_to_client');
   assert.deepEqual(events.filter(event => event.event_type.startsWith('TURN_')).map(event => [event.event_type, event.execution_status]), [
-    ['TURN_STARTED', 'RUNNING'], ['TURN_STARTED', 'RUNNING'], ['TURN_INTERRUPTED', 'INTERRUPTED'], ['TURN_FAILED', 'FAILED']
+    ['TURN_STARTED', 'RUNNING'], ['TURN_STARTED', 'RUNNING'], ['TURN_INTERRUPTED', 'CANCELLED'], ['TURN_FAILED', 'FAILED']
   ]);
   assert.equal(events.find(event => event.event_type === 'TURN_STARTED' && event.native_session_id === 'thread-main').metadata.user_initiated_turn, true);
   assert.equal(events.find(event => event.event_type === 'TURN_STARTED' && event.native_session_id === 'thread-helper').metadata.user_initiated_turn, false);
@@ -58,7 +58,7 @@ test('Bridge internal turn/interrupt RPC uses a namespaced ID and hides only its
   assert.deepEqual(request.params, { threadId: 'thread-exact', turnId: 'turn-exact' });
   assert.match(request.id, /^agenzer:turn-interrupt:[0-9a-f-]{36}$/);
   assert.equal(request.id, internal.id);
-  const visibleNotification = { method: 'turn/completed', params: { threadId: 'thread-exact', turn: { id: 'turn-exact', status: 'interrupted' } } };
+  const visibleNotification = { method: 'turn/completed', params: { threadId: 'thread-exact', turn: { id: 'turn-exact', items: [], status: 'interrupted' } } };
   const visibleResponse = { id: 27, result: { accepted: true } };
   const internalResponse = { id: internal.id, result: {} };
   const stream = Buffer.concat([handshake, serverFrame(visibleNotification), serverFrame(internalResponse), serverFrame(visibleResponse)]);
@@ -100,7 +100,9 @@ test('Bridge requires the exact active session, connection, thread, and turn; RP
   assert.equal(request.state, 'INTERRUPT_ACKNOWLEDGED');
   assert.ok(!transitions.includes('INTERRUPTED'));
   runtime.observeTurnEvent({
-    event_id: crypto.randomUUID(), event_type: 'TURN_INTERRUPTED', native_session_id: threadId,
+    schema_version: '0.2.0', event_id: crypto.randomUUID(), session_id: sessionId, event_type: 'TURN_INTERRUPTED', native_session_id: threadId,
+    source: { type: 'codex_app_server', adapter_version: '0.2.0' }, execution_status: 'CANCELLED',
+    payload: { native_turn_status: 'interrupted', native_turn_status_state: 'KNOWN' },
     correlation: { turn_id: turnId }, observed_at: new Date().toISOString()
   }, connectionId);
   assert.equal(request.state, 'INTERRUPTED');
@@ -135,7 +137,9 @@ test('A completion arriving before the interrupt RPC response is recorded as alr
   runtime.turnStates.set(`${connectionId}\0${threadId}\0${turnId}`, { state: 'RUNNING', userInitiated: true });
   const record = runtime.requestTurnInterrupt({ sessionId, connectionId, threadId, turnId, reason: 'test' });
   runtime.observeTurnEvent({
-    event_id: crypto.randomUUID(), event_type: 'TURN_COMPLETED', native_session_id: threadId,
+    schema_version: '0.2.0', event_id: crypto.randomUUID(), session_id: sessionId, event_type: 'TURN_COMPLETED', native_session_id: threadId,
+    source: { type: 'codex_app_server', adapter_version: '0.2.0' }, execution_status: 'COMPLETED',
+    payload: { native_turn_status: 'completed', native_turn_status_state: 'KNOWN' },
     correlation: { turn_id: turnId }, observed_at: new Date().toISOString()
   }, connectionId);
   assert.equal(record.state, 'ALREADY_COMPLETED');
@@ -266,7 +270,7 @@ test('interruption notification uses the fixed confirmed-interruption copy', () 
 
 test('Interruption history has aligned Japanese and English labels', () => {
   const keys = [
-    'eventLabels.TURN_INTERRUPTED', 'eventLabels.TURN_INTERRUPTION_REQUESTED',
+    'eventLabels.TURN_INTERRUPTED', 'eventLabels.TURN_STATUS_UNKNOWN', 'eventLabels.TURN_INTERRUPTION_REQUESTED',
     'eventLabels.TURN_INTERRUPTION_ACKNOWLEDGED', 'eventLabels.TURN_INTERRUPTION_RPC_RESPONSE',
     'eventLabels.TURN_INTERRUPTION_CONFIRMED', 'eventLabels.TURN_INTERRUPTION_ALREADY_COMPLETED',
     'eventLabels.TURN_INTERRUPTION_FAILED', 'eventLabels.TURN_INTERRUPTION_SKIPPED', 'eventLabels.TURN_INTERRUPTION_NOTIFICATION',

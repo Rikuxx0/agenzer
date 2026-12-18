@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agenzer.invalid/schemas/compact-trust-projection.v1.json",
+  "title": "AgenZer compact trust projection v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "source_schema_version", "fixture_id", "projection_id", "root_digest", "projection_status", "dictionaries", "completeness", "limits", "resource_usage", "root"],
+  "properties": {
+    "schema_version": { "const": "compact-trust-projection.v1" },
+    "source_schema_version": { "type": ["string", "null"] },
+    "fixture_id": { "type": ["string", "null"] },
+    "projection_id": { "type": "string", "pattern": "^cp-[0-9a-f]{64}$" },
+    "root_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "projection_status": { "const": "COMPLETE" },
+    "dictionaries": {
+      "type": "object", "additionalProperties": false, "required": ["keys", "strings"],
+      "properties": {
+        "keys": { "$ref": "#/$defs/dictionary" },
+        "strings": { "$ref": "#/$defs/dictionary" }
+      }
+    },
+    "completeness": {
+      "type": "object", "additionalProperties": false,
+      "required": ["source_coverage_completeness", "source_authenticity", "logical_evaluation_complete", "projection_complete", "evidence_provenance_preserved", "delivery_complete"],
+      "properties": {
+        "source_coverage_completeness": { "enum": ["VERIFIED_BY_INPUT", "NOT_VERIFIED"] },
+        "source_authenticity": { "enum": ["VERIFIED_BY_INPUT", "NOT_VERIFIED"] },
+        "logical_evaluation_complete": { "type": "boolean" },
+        "projection_complete": { "const": true },
+        "evidence_provenance_preserved": { "const": true },
+        "delivery_complete": { "const": "DELEGATED_TO_CALLER" }
+      }
+    },
+    "limits": {
+      "type": "object", "additionalProperties": false,
+      "required": ["max_output_bytes", "max_input_bytes", "max_nodes", "max_references", "max_depth", "max_dictionary_entries"],
+      "properties": {
+        "max_output_bytes": { "type": "integer", "minimum": 1, "maximum": 8388608 },
+        "max_input_bytes": { "type": "integer", "minimum": 1, "maximum": 8388608 },
+        "max_nodes": { "type": "integer", "minimum": 1, "maximum": 300000 },
+        "max_references": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+        "max_depth": { "type": "integer", "minimum": 1, "maximum": 32 },
+        "max_dictionary_entries": { "type": "integer", "minimum": 1, "maximum": 50000 }
+      }
+    },
+    "resource_usage": {
+      "type": "object", "additionalProperties": false,
+      "required": ["nodes", "references", "maximum_depth", "key_dictionary_entries", "string_dictionary_entries"],
+      "properties": {
+        "nodes": { "type": "integer", "minimum": 1, "maximum": 300000 },
+        "references": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+        "maximum_depth": { "type": "integer", "minimum": 0, "maximum": 32 },
+        "key_dictionary_entries": { "type": "integer", "minimum": 0, "maximum": 50000 },
+        "string_dictionary_entries": { "type": "integer", "minimum": 0, "maximum": 50000 }
+      }
+    },
+    "root": { "$ref": "#/$defs/objectTuple" }
+  },
+  "$defs": {
+    "dictionary": {
+      "type": "object", "additionalProperties": false, "required": ["dictionary_id", "entries"],
+      "properties": {
+        "dictionary_id": { "type": "string", "pattern": "^[ks]d-[0-9a-f]{64}$" },
+        "entries": { "type": "array", "maxItems": 50000, "uniqueItems": true, "items": { "type": "string" } }
+      }
+    },
+    "compactValue": {
+      "oneOf": [
+        { "type": ["null", "boolean", "number", "string"] },
+        { "$ref": "#/$defs/stringTuple" },
+        { "$ref": "#/$defs/arrayTuple" },
+        { "$ref": "#/$defs/objectTuple" }
+      ]
+    },
+    "stringTuple": {
+      "type": "array", "prefixItems": [{ "const": "S" }, { "type": "integer", "minimum": 0 }], "minItems": 2, "maxItems": 2
+    },
+    "arrayTuple": {
+      "type": "array", "prefixItems": [{ "const": "A" }, { "type": "array", "items": { "$ref": "#/$defs/compactValue" } }], "minItems": 2, "maxItems": 2
+    },
+    "objectTuple": {
+      "type": "array", "prefixItems": [{ "const": "O" }, { "type": "array", "items": { "oneOf": [{ "type": "integer", "minimum": 0 }, { "type": "string" }, { "$ref": "#/$defs/compactValue" }] } }], "minItems": 2, "maxItems": 2
+    }
+  }
+}

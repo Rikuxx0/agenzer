@@ -1,0 +1,393 @@
+{
+  "oracle_schema_version": "phase-2.4-witness-oracle.v1",
+  "oracle_case_count": 20,
+  "oracle_review_status": "NOT_REVIEWED",
+  "source_digest": "63c1be8edfcd70c2b39379c9a9efb32195488fc4dd3244cae282f482e521db3a",
+  "counts": {
+    "PASS": 20,
+    "FAIL": 0
+  },
+  "results": [
+    {
+      "case_id": "exactly-threshold",
+      "expected": {
+        "status": "INCOMPLETE",
+        "selected_operations": 0
+      },
+      "actual": {
+        "status": "INCOMPLETE",
+        "selected_operations": 0,
+        "reason": "no positive threshold violation witness exists",
+        "transport_status": null
+      },
+      "checks": {
+        "deterministic_reselection": null,
+        "same_selection_across_partitions": null
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    },
+    {
+      "case_id": "threshold-plus-one",
+      "expected": {
+        "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+        "selected_operations": 3
+      },
+      "actual": {
+        "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+        "selected_operations": 3,
+        "reason": null,
+        "transport_status": null
+      },
+      "checks": {
+        "deterministic_reselection": null,
+        "same_selection_across_partitions": null
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    },
+    {
+      "case_id": "threshold-plus-n",
+      "expected": {
+        "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+        "selected_operations": 3
+      },
+      "actual": {
+        "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+        "selected_operations": 3,
+        "reason": null,
+        "transport_status": null
+      },
+      "checks": {
+        "deterministic_reselection": null,
+        "same_selection_across_partitions": null
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    },
+    {
+      "case_id": "duplicate-operations",
+      "expected": {
+        "status": "INCOMPLETE",
+        "selected_operations": 0
+      },
+      "actual": {
+        "status": "INCOMPLETE",
+        "selected_operations": 0,
+        "reason": "no positive threshold violation witness exists",
+        "transport_status": null
+      },
+      "checks": {
+        "deterministic_reselection": null,
+        "same_selection_across_partitions": null
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    },
+    {
+      "case_id": "unknown-identity",
+      "expected": {
+        "status": "INCOMPLETE",
+        "selected_operations": 0
+      },
+      "actual": {
+        "status": "INCOMPLETE",
+        "selected_operations": 0,
+        "reason": "no positive threshold violation witness exists",
+        "transport_status": null
+      },
+      "checks": {
+        "deterministic_reselection": null,
+        "same_selection_across_partitions": null
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    },
+    {
+      "case_id": "missing-identity",
+      "expected": {
+        "status": "INCOMPLETE",
+        "selected_operations": 0
+      },
+      "actual": {
+        "status": "INCOMPLETE",
+        "selected_operations": 0,
+        "reason": "no positive threshold violation witness exists",
+        "transport_status": null
+      },
+      "checks": {
+        "deterministic_reselection": null,
+        "same_selection_across_partitions": null
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    },
+    {
+      "case_id": "conflicting-identity",
+      "expected": {
+        "status": "CONFLICT",
+        "selected_operations": 0
+      },
+      "actual": {
+        "status": "CONFLICT",
+        "selected_operations": 0,
+        "reason": "window contains conflicting operation evidence",
+        "transport_status": null
+      },
+      "checks": {
+        "deterministic_reselection": null,
+        "same_selection_across_partitions": null
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    },
+    {
+      "case_id": "untrusted-fact",
+      "expected": {
+        "status": "INCOMPLETE",
+        "selected_operations": 0
+      },
+      "actual": {
+        "status": "INCOMPLETE",
+        "selected_operations": 0,
+        "reason": "no positive threshold violation witness exists",
+        "transport_status": null
+      },
+      "checks": {
+        "deterministic_reselection": null,
+        "same_selection_across_partitions": null
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    },
+    {
+      "case_id": "cross-session-fact",
+      "expected": {
+        "status": "INVALID",
+        "selected_operations": 2
+      },
+      "actual": {
+        "status": "INVALID",
+        "selected_operations": 2,
+        "reason": "evidence_reference_substitution",
+        "transport_status": null
+      },
+      "checks": {
+        "deterministic_reselection": null,
+        "same_selection_across_partitions": null
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    },
+    {
+      "case_id": "cross-source-fact",
+      "expected": {
+        "status": "INVALID",
+        "selected_operations": 2
+      },
+      "actual": {
+        "status": "INVALID",
+        "selected_operations": 2,
+        "reason": "evidence_reference_substitution",
+        "transport_status": null
+      },
+      "checks": {
+        "deterministic_reselection": null,
+        "same_selection_across_partitions": null
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    },
+    {
+      "case_id": "partial-coverage",
+      "expected": {
+        "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+        "selected_operations": 2
+      },
+      "actual": {
+        "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+        "selected_operations": 2,
+        "reason": null,
+        "transport_status": null
+      },
+      "checks": {
+        "deterministic_reselection": null,
+        "same_selection_across_partitions": null
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    },
+    {
+      "case_id": "known-gap",
+      "expected": {
+        "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+        "selected_operations": 2
+      },
+      "actual": {
+        "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+        "selected_operations": 2,
+        "reason": null,
+        "transport_status": null
+      },
+      "checks": {
+        "deterministic_reselection": null,
+        "same_selection_across_partitions": null
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    },
+    {
+      "case_id": "missing-coverage-seal",
+      "expected": {
+        "status": "INCOMPLETE",
+        "selected_operations": 0
+      },
+      "actual": {
+        "status": "INCOMPLETE",
+        "selected_operations": 0,
+        "reason": "complete sealed window is required",
+        "transport_status": null
+      },
+      "checks": {
+        "deterministic_reselection": null,
+        "same_selection_across_partitions": null
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    },
+    {
+      "case_id": "missing-evidence",
+      "expected": {
+        "status": "INCOMPLETE",
+        "selected_operations": 2
+      },
+      "actual": {
+        "status": "INCOMPLETE",
+        "selected_operations": 2,
+        "reason": "evidence_reference_unresolved",
+        "transport_status": null
+      },
+      "checks": {
+        "deterministic_reselection": null,
+        "same_selection_across_partitions": null
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    },
+    {
+      "case_id": "invalid-evidence-digest",
+      "expected": {
+        "status": "INVALID",
+        "selected_operations": 2
+      },
+      "actual": {
+        "status": "INVALID",
+        "selected_operations": 2,
+        "reason": "evidence_digest_invalid",
+        "transport_status": null
+      },
+      "checks": {
+        "deterministic_reselection": null,
+        "same_selection_across_partitions": null
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    },
+    {
+      "case_id": "unsupported-rule",
+      "expected": {
+        "status": "UNSUPPORTED",
+        "selected_operations": 2
+      },
+      "actual": {
+        "status": "UNSUPPORTED",
+        "selected_operations": 2,
+        "reason": "witness_contract_unsupported",
+        "transport_status": null
+      },
+      "checks": {
+        "deterministic_reselection": null,
+        "same_selection_across_partitions": null
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    },
+    {
+      "case_id": "resource-limit",
+      "expected": {
+        "status": "LIMIT_REACHED",
+        "selected_operations": 0
+      },
+      "actual": {
+        "status": "LIMIT_REACHED",
+        "selected_operations": 0,
+        "reason": "threshold exceeds bounded witness cardinality",
+        "transport_status": null
+      },
+      "checks": {
+        "deterministic_reselection": null,
+        "same_selection_across_partitions": null
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    },
+    {
+      "case_id": "deterministic-reselection",
+      "expected": {
+        "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+        "selected_operations": 2
+      },
+      "actual": {
+        "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+        "selected_operations": 2,
+        "reason": null,
+        "transport_status": null
+      },
+      "checks": {
+        "deterministic_reselection": true,
+        "same_selection_across_partitions": null
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    },
+    {
+      "case_id": "different-chunk-boundaries",
+      "expected": {
+        "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+        "selected_operations": 2
+      },
+      "actual": {
+        "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+        "selected_operations": 2,
+        "reason": null,
+        "transport_status": null
+      },
+      "checks": {
+        "deterministic_reselection": null,
+        "same_selection_across_partitions": true
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    },
+    {
+      "case_id": "worker-crash-cancellation",
+      "expected": {
+        "status": "INCOMPLETE",
+        "selected_operations": 0
+      },
+      "actual": {
+        "status": "INCOMPLETE",
+        "selected_operations": 0,
+        "reason": "worker terminated before result frame",
+        "transport_status": "CRASHED"
+      },
+      "checks": {
+        "deterministic_reselection": null,
+        "same_selection_across_partitions": null
+      },
+      "outcome": "PASS",
+      "review_status": "NOT_REVIEWED"
+    }
+  ],
+  "independent_human_review": "NOT_REVIEWED"
+}

@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agenzer.invalid/research/bounded-window-input.v1.schema.json",
+  "title": "Phase 2.3 bounded whole-window input frame",
+  "description": "Offline research protocol. Frames are NDJSON; the implementation additionally validates digest, order, byte counts, scope and fixed budgets. Digests provide integrity checks, not producer authentication.",
+  "oneOf": [
+    { "$ref": "#/$defs/beginWindow" },
+    { "$ref": "#/$defs/factChunk" },
+    { "$ref": "#/$defs/gapChunk" },
+    { "$ref": "#/$defs/endWindow" },
+    { "$ref": "#/$defs/abort" }
+  ],
+  "$defs": {
+    "scope": {
+      "type": "object",
+      "required": ["session_id", "source_type", "connection_id", "native_thread_id", "turn_id"],
+      "properties": {
+        "session_id": { "type": "string", "minLength": 1 },
+        "source_type": { "type": "string", "minLength": 1 },
+        "connection_id": { "type": ["string", "null"] },
+        "native_thread_id": { "type": ["string", "null"] },
+        "turn_id": { "type": "string", "minLength": 1 }
+      },
+      "unevaluatedProperties": false
+    },
+    "base": {
+      "type": "object",
+      "required": ["protocol_version", "type", "window_id"],
+      "properties": {
+        "protocol_version": { "const": "bounded-window-input.v1" },
+        "type": { "type": "string" },
+        "window_id": { "type": "string", "minLength": 1 }
+      }
+    },
+    "factProjection": {
+      "type": "object",
+      "required": ["predicate_id", "derivation_rule_id", "derivation_rule_version", "event_type"],
+      "properties": {
+        "predicate_id": { "const": "ToolStarted@1.0.0" },
+        "derivation_rule_id": { "const": "P15-TOOL-START-REPORTED" },
+        "derivation_rule_version": { "const": "1.0.0" },
+        "event_type": { "const": "TOOL_STARTED" }
+      }
+    },
+    "fact": {
+      "type": "object",
+      "required": ["event_id", "fact_id", "operation_identity", "capture_coverage", "trust_status", "evidence_integrity_status"],
+      "properties": {
+        "event_id": { "type": "string", "minLength": 1 },
+        "fact_id": { "type": "string", "minLength": 1 },
+        "operation_identity": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "object", "required": ["kind", "id"], "properties": { "kind": { "enum": ["item_id", "tool_call_id"] }, "id": { "type": "string", "minLength": 1 } }, "additionalProperties": false }
+          ]
+        },
+        "operation_key": { "type": "object", "required": ["type", "namespace", "known", "value"], "properties": { "type": { "const": "OperationKey" }, "namespace": { "type": "string", "minLength": 1 }, "known": { "const": true }, "value": { "type": "string", "minLength": 1 } } },
+        "collection_sequence_number": { "type": ["integer", "null"], "minimum": 1 },
+        "observation_status": { "type": "string" },
+        "capture_coverage": { "type": "array", "prefixItems": [{ "type": "string" }, { "type": "string" }, { "type": "boolean" }, { "type": "boolean" }, { "type": "boolean" }], "minItems": 5, "maxItems": 5 },
+        "trust_status": { "enum": ["SYNTHETIC_ASSUMED", "UNVERIFIED", "UNKNOWN"] },
+        "evidence_integrity_status": { "enum": ["VERIFIED", "UNVERIFIED", "UNKNOWN", "INVALID"] },
+        "conflict": { "type": "boolean" },
+        "session_id": { "type": "string" },
+        "source_type": { "type": "string" },
+        "turn_id": { "type": "string" },
+        "source_contract_id": { "type": "string" },
+        "source_contract_version": { "type": "string" },
+        "collector_epoch": { "type": "string" }
+      },
+      "unevaluatedProperties": false
+    },
+    "gap": {
+      "type": "object",
+      "required": ["gap_id", "reason", "session_id", "source_type", "source_contract_id"],
+      "properties": {
+        "gap_id": { "type": "string", "minLength": 1 },
+        "reason": { "type": "string", "minLength": 1 },
+        "session_id": { "type": "string", "minLength": 1 },
+        "source_type": { "type": "string", "minLength": 1 },
+        "source_contract_id": { "type": "string", "minLength": 1 },
+        "collector_epoch": { "type": "string" },
+        "ledger_status": { "enum": ["VALID", "INCOMPLETE", "INVALID", "RECOVERY_FAILED", "MISSING", "LIMIT_REACHED"] }
+      }
+    },
+    "chunkBase": {
+      "type": "object",
+      "required": ["protocol_version", "type", "window_id", "chunk_index", "scope", "source_contract_id", "source_contract_version", "collector_epoch", "byte_count", "digest"],
+      "properties": {
+        "protocol_version": { "const": "bounded-window-input.v1" },
+        "window_id": { "type": "string", "minLength": 1 },
+        "chunk_index": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "scope": { "$ref": "#/$defs/scope" },
+        "source_contract_id": { "type": "string", "minLength": 1 },
+        "source_contract_version": { "type": "string", "minLength": 1 },
+        "collector_epoch": { "type": "string", "minLength": 1 },
+        "byte_count": { "type": "integer", "minimum": 0 },
+        "digest": { "type": "string", "minLength": 1 }
+      }
+    },
+    "beginWindow": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        { "properties": { "type": { "const": "BEGIN_WINDOW" } } },
+        { "required": ["scope", "source_contract_id", "source_contract_version", "contract_registry_version", "fact_projection", "collector_epochs", "rule", "expected_event_count", "expected_chunk_count", "trust_domain", "synthetic_trust_assertion"], "properties": {
+          "scope": { "$ref": "#/$defs/scope" },
+          "source_contract_id": { "type": "string", "minLength": 1 },
+          "source_contract_version": { "type": "string", "minLength": 1 },
+          "contract_registry_version": { "type": "string", "minLength": 1 },
+          "fact_projection": { "$ref": "#/$defs/factProjection" },
+          "collector_epochs": { "type": "array", "minItems": 1, "maxItems": 256, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+          "rule": { "type": "object", "required": ["rule_id", "rule_version", "max_operation_count"], "properties": { "rule_id": { "const": "P15-PER-TURN-DISTINCT-OPERATION-COUNT" }, "rule_version": { "const": "1.0.0" }, "max_operation_count": { "type": "integer", "minimum": 0 } }, "additionalProperties": false },
+          "expected_event_count": { "type": "integer", "minimum": 0, "maximum": 10000 },
+          "expected_chunk_count": { "type": "integer", "minimum": 0, "maximum": 256 },
+          "trust_domain": { "const": "SYNTHETIC_TEST_ONLY" },
+          "synthetic_trust_assertion": { "const": "SYNTHETIC_ASSUMED" }
+        } }
+      ]
+    },
+    "factChunk": {
+      "allOf": [
+        { "$ref": "#/$defs/chunkBase" },
+        { "properties": { "type": { "const": "FACT_CHUNK" }, "event_count": { "type": "integer", "minimum": 0, "maximum": 10000 }, "fact_count": { "type": "integer", "minimum": 0, "maximum": 10000 }, "facts": { "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/fact" } } },
+          "required": ["type", "event_count", "fact_count", "facts"] }
+      ],
+      "description": "Each row is an already-extracted ToolStarted fact projection. Event extraction and trust assessment are upstream and are not incremental in this phase. event_count is retained as an envelope alias for the fact-row count."
+    },
+    "gapChunk": {
+      "allOf": [
+        { "$ref": "#/$defs/chunkBase" },
+        { "properties": { "type": { "const": "GAP_CHUNK" }, "gap_count": { "type": "integer", "minimum": 0, "maximum": 10000 }, "ledger_status": { "enum": ["VALID", "INCOMPLETE", "INVALID", "RECOVERY_FAILED", "MISSING", "LIMIT_REACHED"] }, "gaps": { "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/gap" } } },
+          "required": ["type", "gap_count", "ledger_status", "gaps"] }
+      ]
+    },
+    "coverage": {
+      "type": "object",
+      "required": ["state", "closed_world"],
+      "properties": {
+        "state": { "enum": ["COMPLETE_FOR_DECLARED_SCOPE", "GAPPED", "UNKNOWN", "CONFLICT", "MISSING"] },
+        "closed_world": { "type": "boolean" },
+        "synthetic_seal": { "type": "boolean" },
+        "gap_ledger_status": { "enum": ["VALID", "INCOMPLETE", "INVALID", "RECOVERY_FAILED", "MISSING", "LIMIT_REACHED", "NOT_REQUIRED_SYNTHETIC_FIXTURE"] },
+        "coverage_id": { "type": "string" },
+        "fields": { "type": "array", "items": { "type": "string" } },
+        "predicate": { "type": "string" },
+        "assertion_authority": { "type": "string" },
+        "observation_window": {},
+        "limitations": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "endWindow": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        { "properties": { "type": { "const": "END_WINDOW" } } },
+        { "required": ["chunk_count", "event_count", "gap_chunk_count", "gap_count", "header_digest", "chunk_digests", "coverage", "manifest_digest"], "properties": {
+          "chunk_count": { "type": "integer", "minimum": 0, "maximum": 256 },
+          "event_count": { "type": "integer", "minimum": 0, "maximum": 10000 },
+          "gap_chunk_count": { "type": "integer", "minimum": 0, "maximum": 256 },
+          "gap_count": { "type": "integer", "minimum": 0, "maximum": 10000 },
+          "header_digest": { "type": "string", "minLength": 1 },
+          "chunk_digests": { "type": "array", "maxItems": 256, "items": { "type": "string", "minLength": 1 } },
+          "coverage": { "$ref": "#/$defs/coverage" },
+          "manifest_digest": { "type": "string", "minLength": 1 }
+        } }
+      ]
+    },
+    "abort": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        { "properties": { "type": { "const": "ABORT" }, "reason": { "type": "string" } } }
+      ]
+    }
+  }
+}

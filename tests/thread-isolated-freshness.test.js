@@ -44,11 +44,15 @@ function event(sessionId, sequence, eventType, {
     schema_version: '0.2.0', event_id: uuid(), session_id: sessionId, sequence_number: sequence,
     observed_at: new Date(Date.UTC(2026, 11, 15, 0, 0, sequence)).toISOString(), occurred_at: null,
     native_session_id: lifecycle || !threadId ? null : threadId,
-    source: { type: lifecycle ? 'agenzer.lifecycle' : sourceType },
+    source: { type: lifecycle ? 'agenzer.lifecycle' : sourceType, adapter_version: lifecycle ? '1.0.0' : sourceType === 'codex_app_server' ? '0.2.0' : '0.1.0' },
     metadata: { connection_id: connectionId },
     agent: { type: 'codex', version: '0.177.4' }, event_type: eventType,
     correlation: { turn_id: lifecycle || !turnId ? null : turnId, item_id: null, tool_call_id: null, parent_event_id: null },
-    payload: eventType === 'AGENT_RESPONSE' ? { item_type: 'agent_message', details: { agent_message: 'fixture verification result' } } : {},
+    payload: eventType === 'AGENT_RESPONSE' ? { item_type: 'agent_message', details: { agent_message: 'fixture verification result' } }
+      : eventType === 'TURN_COMPLETED' ? { native_turn_status: 'completed', native_turn_status_state: 'KNOWN' }
+        : eventType === 'TURN_FAILED' ? { native_turn_status: 'failed', native_turn_status_state: 'KNOWN' }
+          : eventType === 'TURN_INTERRUPTED' ? { native_turn_status: 'interrupted', native_turn_status_state: 'KNOWN' } : {},
+    execution_status: eventType === 'TURN_COMPLETED' ? 'COMPLETED' : eventType === 'TURN_FAILED' ? 'FAILED' : eventType === 'TURN_INTERRUPTED' ? 'CANCELLED' : eventType === 'TURN_STARTED' ? 'RUNNING' : 'UNKNOWN',
     data_capture: { mode: 'detailed', redacted: false, truncated: false }
   };
 }

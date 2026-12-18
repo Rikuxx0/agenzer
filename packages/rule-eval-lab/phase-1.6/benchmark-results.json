@@ -1,0 +1,359 @@
+{
+  "schema_version": "phase-1.6-benchmark.v1",
+  "warmup_count": 2,
+  "measured_runs": 11,
+  "caveat": "Trust-aware work differs from P1.5; compare only as workload context, not as a speedup claim.",
+  "rows": [
+    {
+      "event_count": 100,
+      "warmup_count": 2,
+      "measured_runs": 11,
+      "input_bytes": 124178,
+      "trust_manifest_bytes": 30208,
+      "metrics": {
+        "input_loading": {
+          "median": 0.4829170000000005,
+          "mad": 0.018792000000004805,
+          "min": 0.45587500000002024,
+          "max": 2.3469160000000002,
+          "p95": 2.3469160000000002
+        },
+        "schema_validation": {
+          "median": 0.2752,
+          "mad": 0.014000000000000012,
+          "min": 0.25,
+          "max": 0.6411,
+          "p95": 0.6411
+        },
+        "source_contract_resolution": {
+          "median": 0.2516,
+          "mad": 0.006900000000000017,
+          "min": 0.2347,
+          "max": 0.286,
+          "p95": 0.286
+        },
+        "trust_assessment": {
+          "median": 1.2537,
+          "mad": 0.04289999999999994,
+          "min": 1.1687,
+          "max": 1.579,
+          "p95": 1.579
+        },
+        "fact_extraction": {
+          "median": 1.2767,
+          "mad": 0.03139999999999987,
+          "min": 1.1087,
+          "max": 1.5292,
+          "p95": 1.5292
+        },
+        "model_b_evaluation": {
+          "median": 1.5612,
+          "mad": 0.08020000000000005,
+          "min": 1.42,
+          "max": 1.8097,
+          "p95": 1.8097
+        },
+        "result_projection": {
+          "median": 0.2013,
+          "mad": 0.01200000000000001,
+          "min": 0.1718,
+          "max": 0.2232,
+          "p95": 0.2232
+        },
+        "end_to_end_trust_aware": {
+          "median": 7.423,
+          "mad": 0.1795,
+          "min": 7.1261,
+          "max": 8.4318,
+          "p95": 8.4318
+        },
+        "peak_rss_bytes": {
+          "median": 46667416,
+          "mad": 376904,
+          "min": 34394192,
+          "max": 56056720,
+          "p95": 56056720
+        },
+        "trace_bytes": {
+          "median": 62898,
+          "mad": 0,
+          "min": 62898,
+          "max": 62898,
+          "p95": 62898
+        },
+        "output_bytes": {
+          "median": 670409,
+          "mad": 1,
+          "min": 670405,
+          "max": 670410,
+          "p95": 670410
+        },
+        "unknown_rate": {
+          "median": 0,
+          "mad": 0,
+          "min": 0,
+          "max": 0,
+          "p95": 0
+        },
+        "unsupported_rate": {
+          "median": 0,
+          "mad": 0,
+          "min": 0,
+          "max": 0,
+          "p95": 0
+        },
+        "conflict_rate": {
+          "median": 0,
+          "mad": 0,
+          "min": 0,
+          "max": 0,
+          "p95": 0
+        }
+      },
+      "evaluation_status": "EVALUATED",
+      "peak_rss_process_bytes": 90030080,
+      "environment": {
+        "node": "v26.13.1",
+        "platform": "darwin",
+        "arch": "arm64",
+        "os_release": "27.2.0",
+        "cpus": 10,
+        "gc_exposed": true
+      }
+    },
+    {
+      "event_count": 1000,
+      "warmup_count": 2,
+      "measured_runs": 11,
+      "input_bytes": 1198786,
+      "trust_manifest_bytes": 292109,
+      "metrics": {
+        "input_loading": {
+          "median": 4.44074999999998,
+          "mad": 0.13116600000012113,
+          "min": 4.282625000000053,
+          "max": 23.571957999999995,
+          "p95": 23.571957999999995
+        },
+        "schema_validation": {
+          "median": 2.5511,
+          "mad": 0.030899999999999928,
+          "min": 2.055,
+          "max": 2.8216,
+          "p95": 2.8216
+        },
+        "source_contract_resolution": {
+          "median": 2.5578,
+          "mad": 0.0383,
+          "min": 2.509,
+          "max": 3.126,
+          "p95": 3.126
+        },
+        "trust_assessment": {
+          "median": 15.1815,
+          "mad": 0.10629999999999917,
+          "min": 14.9377,
+          "max": 16.1864,
+          "p95": 16.1864
+        },
+        "fact_extraction": {
+          "median": 11.1947,
+          "mad": 0.11339999999999861,
+          "min": 11.0813,
+          "max": 12.5344,
+          "p95": 12.5344
+        },
+        "model_b_evaluation": {
+          "median": 14.8676,
+          "mad": 0.22449999999999903,
+          "min": 14.4173,
+          "max": 15.7311,
+          "p95": 15.7311
+        },
+        "result_projection": {
+          "median": 1.8182,
+          "mad": 0.059900000000000064,
+          "min": 1.7014,
+          "max": 1.8981,
+          "p95": 1.8981
+        },
+        "end_to_end_trust_aware": {
+          "median": 71.2981,
+          "mad": 0.480000000000004,
+          "min": 69.7808,
+          "max": 75.8818,
+          "p95": 75.8818
+        },
+        "peak_rss_bytes": {
+          "median": 139362048,
+          "mad": 573392,
+          "min": 125615728,
+          "max": 139935440,
+          "p95": 139935440
+        },
+        "trace_bytes": {
+          "median": 849,
+          "mad": 0,
+          "min": 849,
+          "max": 849,
+          "p95": 849
+        },
+        "output_bytes": {
+          "median": 5756907,
+          "mad": 1,
+          "min": 5756905,
+          "max": 5756908,
+          "p95": 5756908
+        },
+        "unknown_rate": {
+          "median": 1,
+          "mad": 0,
+          "min": 1,
+          "max": 1,
+          "p95": 1
+        },
+        "unsupported_rate": {
+          "median": 0,
+          "mad": 0,
+          "min": 0,
+          "max": 0,
+          "p95": 0
+        },
+        "conflict_rate": {
+          "median": 0,
+          "mad": 0,
+          "min": 0,
+          "max": 0,
+          "p95": 0
+        }
+      },
+      "evaluation_status": "LIMIT_REACHED",
+      "peak_rss_process_bytes": 168099840,
+      "environment": {
+        "node": "v26.13.1",
+        "platform": "darwin",
+        "arch": "arm64",
+        "os_release": "27.2.0",
+        "cpus": 10,
+        "gc_exposed": true
+      }
+    },
+    {
+      "event_count": 10000,
+      "warmup_count": 2,
+      "measured_runs": 11,
+      "input_bytes": 11980794,
+      "trust_manifest_bytes": 2911110,
+      "metrics": {
+        "input_loading": {
+          "median": 50.52687500000138,
+          "mad": 0.24220799999784504,
+          "min": 50.01116600000023,
+          "max": 167.89583300000004,
+          "p95": 167.89583300000004
+        },
+        "schema_validation": {
+          "median": 21.0581,
+          "mad": 0.12709999999999866,
+          "min": 20.6648,
+          "max": 21.7355,
+          "p95": 21.7355
+        },
+        "source_contract_resolution": {
+          "median": 28.9878,
+          "mad": 0.37730000000000175,
+          "min": 28.143,
+          "max": 30.3229,
+          "p95": 30.3229
+        },
+        "trust_assessment": {
+          "median": 311.9791,
+          "mad": 3.6798,
+          "min": 302.9373,
+          "max": 447.5254,
+          "p95": 447.5254
+        },
+        "fact_extraction": {
+          "median": 121.5212,
+          "mad": 0.9035000000000082,
+          "min": 115.5309,
+          "max": 122.5195,
+          "p95": 122.5195
+        },
+        "model_b_evaluation": {
+          "median": 183.5477,
+          "mad": 2.2767000000000053,
+          "min": 180.3615,
+          "max": 187.5859,
+          "p95": 187.5859
+        },
+        "result_projection": {
+          "median": 20.5757,
+          "mad": 0.7099999999999973,
+          "min": 18.9145,
+          "max": 21.9766,
+          "p95": 21.9766
+        },
+        "end_to_end_trust_aware": {
+          "median": 1257.063,
+          "mad": 9.637000000000171,
+          "min": 1240.5945,
+          "max": 1385.2126,
+          "p95": 1385.2126
+        },
+        "peak_rss_bytes": {
+          "median": 370883472,
+          "mad": 770384,
+          "min": 337672528,
+          "max": 372554904,
+          "p95": 372554904
+        },
+        "trace_bytes": {
+          "median": 850,
+          "mad": 0,
+          "min": 850,
+          "max": 850,
+          "p95": 850
+        },
+        "output_bytes": {
+          "median": 7601,
+          "mad": 1,
+          "min": 7597,
+          "max": 7602,
+          "p95": 7602
+        },
+        "unknown_rate": {
+          "median": 1,
+          "mad": 0,
+          "min": 1,
+          "max": 1,
+          "p95": 1
+        },
+        "unsupported_rate": {
+          "median": 0,
+          "mad": 0,
+          "min": 0,
+          "max": 0,
+          "p95": 0
+        },
+        "conflict_rate": {
+          "median": 0,
+          "mad": 0,
+          "min": 0,
+          "max": 0,
+          "p95": 0
+        }
+      },
+      "evaluation_status": "LIMIT_REACHED",
+      "peak_rss_process_bytes": 389791744,
+      "environment": {
+        "node": "v26.13.1",
+        "platform": "darwin",
+        "arch": "arm64",
+        "os_release": "27.2.0",
+        "cpus": 10,
+        "gc_exposed": true
+      }
+    }
+  ]
+}

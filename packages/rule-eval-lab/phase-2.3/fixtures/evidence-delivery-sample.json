@@ -1,0 +1,548 @@
+{
+  "schema_version": "bounded-evidence-delivery.v1.sample",
+  "synthetic_only": true,
+  "verification": {
+    "status": "VERIFIED",
+    "producer_side_complete": true,
+    "delivery_complete": true,
+    "expected_manifest_verified": true,
+    "consumer_receipt": "NOT_ESTABLISHED",
+    "page_count": 1,
+    "record_count": 12,
+    "total_bytes": 14146,
+    "reference_resolution": {
+      "status": "RESOLVED",
+      "resolved_references": 33,
+      "record_count": 12
+    }
+  },
+  "delivery": {
+    "status": "PRODUCER_COMPLETE",
+    "pages": [
+      {
+        "delivery_protocol_version": "bounded-evidence-delivery.v1",
+        "analysis_id": "ar-f8d4b3a51b1f533fdaf13bcddff9898e04d38d0207ba0de41766dd3067152318",
+        "window_id": "benchmark-count-3",
+        "result_id": "wr-ddede486a7161e6bd5f385c0",
+        "page_index": 0,
+        "page_type": "EVIDENCE_PAGE",
+        "record_count": 12,
+        "records": [
+          {
+            "record_type": "SOURCE_CONTRACT",
+            "record_id": "source:codex_exec_json/common-event-0.2.0/adapter-0.1.0@0.1.0",
+            "scope": {
+              "session_id": "d638beda-c8c8-4306-9620-bfb235fe4ccc",
+              "source_type": "codex_exec_json",
+              "connection_id": null,
+              "native_thread_id": "benchmark-thread",
+              "turn_id": "benchmark-turn",
+              "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+              "source_contract_version": "0.1.0",
+              "collector_epoch": "synthetic-fixture-epoch"
+            },
+            "references": [],
+            "payload": {
+              "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+              "source_contract_version": "0.1.0"
+            },
+            "record_digest": "7e3ddb6066bc39ee0f99137fb396f94542ab32660135aff820a61c9af8d076f6"
+          },
+          {
+            "record_type": "COVERAGE",
+            "record_id": "coverage:benchmark-count-3",
+            "scope": {
+              "session_id": "d638beda-c8c8-4306-9620-bfb235fe4ccc",
+              "source_type": "codex_exec_json",
+              "connection_id": null,
+              "native_thread_id": "benchmark-thread",
+              "turn_id": "benchmark-turn",
+              "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+              "source_contract_version": "0.1.0",
+              "collector_epoch": "synthetic-fixture-epoch"
+            },
+            "references": [
+              {
+                "record_id": "result:wr-ddede486a7161e6bd5f385c0",
+                "record_type": "RULE_RESULT"
+              }
+            ],
+            "payload": {
+              "state": "COMPLETE_FOR_DECLARED_SCOPE",
+              "closed_world": true,
+              "coverage_id": "coverage-3adc45c09034595207428cc9",
+              "gaps": [],
+              "ledger_statuses": [],
+              "gap_ledger_status": "NOT_REQUIRED_SYNTHETIC_FIXTURE",
+              "synthetic_seal_verified": true
+            },
+            "record_digest": "4596d1c2fdd97d43d9b5c388ef65a1d800052d720f62f1f4cf053fc439c0915f"
+          },
+          {
+            "record_type": "EVENT",
+            "record_id": "event:fa216aaf-3288-4644-b46c-bfd90735c9b1",
+            "scope": {
+              "session_id": "d638beda-c8c8-4306-9620-bfb235fe4ccc",
+              "source_type": "codex_exec_json",
+              "connection_id": null,
+              "native_thread_id": "benchmark-thread",
+              "turn_id": "benchmark-turn",
+              "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+              "source_contract_version": "0.1.0",
+              "collector_epoch": "synthetic-fixture-epoch"
+            },
+            "references": [
+              {
+                "record_id": "fact:rf-a4dba71b5df9e2f861bf14d5b774e1f6c7be19ab2ad4f34c41005f5dd8ed155a",
+                "record_type": "FACT"
+              },
+              {
+                "record_id": "trust:fa216aaf-3288-4644-b46c-bfd90735c9b1",
+                "record_type": "TRUST"
+              },
+              {
+                "record_id": "source:codex_exec_json/common-event-0.2.0/adapter-0.1.0@0.1.0",
+                "record_type": "SOURCE_CONTRACT"
+              }
+            ],
+            "payload": {
+              "event_id": "fa216aaf-3288-4644-b46c-bfd90735c9b1",
+              "event_type": "TOOL_STARTED",
+              "collection_sequence_number": 2,
+              "observation_status": "MOCK",
+              "capture_coverage": {
+                "state": "UNKNOWN",
+                "capture_mode": "metadata",
+                "redacted": false,
+                "truncated": false,
+                "gap": false
+              }
+            },
+            "record_digest": "631b3400138f430dccb4651ab516e6d055afbed61ba8c5339a24fc2b569614d2"
+          },
+          {
+            "record_type": "FACT",
+            "record_id": "fact:rf-a4dba71b5df9e2f861bf14d5b774e1f6c7be19ab2ad4f34c41005f5dd8ed155a",
+            "scope": {
+              "session_id": "d638beda-c8c8-4306-9620-bfb235fe4ccc",
+              "source_type": "codex_exec_json",
+              "connection_id": null,
+              "native_thread_id": "benchmark-thread",
+              "turn_id": "benchmark-turn",
+              "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+              "source_contract_version": "0.1.0",
+              "collector_epoch": "synthetic-fixture-epoch"
+            },
+            "references": [
+              {
+                "record_id": "event:fa216aaf-3288-4644-b46c-bfd90735c9b1",
+                "record_type": "EVENT"
+              },
+              {
+                "record_id": "trust:fa216aaf-3288-4644-b46c-bfd90735c9b1",
+                "record_type": "TRUST"
+              },
+              {
+                "record_id": "source:codex_exec_json/common-event-0.2.0/adapter-0.1.0@0.1.0",
+                "record_type": "SOURCE_CONTRACT"
+              },
+              {
+                "record_id": "result:wr-ddede486a7161e6bd5f385c0",
+                "record_type": "RULE_RESULT"
+              }
+            ],
+            "payload": {
+              "fact_id": "rf-a4dba71b5df9e2f861bf14d5b774e1f6c7be19ab2ad4f34c41005f5dd8ed155a",
+              "predicate_id": "ToolStarted@1.0.0",
+              "source_type": "codex_exec_json",
+              "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+              "source_contract_version": "0.1.0",
+              "operation_identity": {
+                "id": "generated-op-2",
+                "kind": "item_id"
+              },
+              "operation_key": null,
+              "evidence_role": "counted-operation",
+              "derivation_rule_id": "P15-TOOL-START-REPORTED",
+              "derivation_rule_version": "1.0.0"
+            },
+            "record_digest": "6ed7605bea3a45689272f506e0a2587596dc13b840ab1743c7c9fe78bbb85758"
+          },
+          {
+            "record_type": "TRUST",
+            "record_id": "trust:fa216aaf-3288-4644-b46c-bfd90735c9b1",
+            "scope": {
+              "session_id": "d638beda-c8c8-4306-9620-bfb235fe4ccc",
+              "source_type": "codex_exec_json",
+              "connection_id": null,
+              "native_thread_id": "benchmark-thread",
+              "turn_id": "benchmark-turn",
+              "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+              "source_contract_version": "0.1.0",
+              "collector_epoch": "synthetic-fixture-epoch"
+            },
+            "references": [
+              {
+                "record_id": "event:fa216aaf-3288-4644-b46c-bfd90735c9b1",
+                "record_type": "EVENT"
+              },
+              {
+                "record_id": "source:codex_exec_json/common-event-0.2.0/adapter-0.1.0@0.1.0",
+                "record_type": "SOURCE_CONTRACT"
+              }
+            ],
+            "payload": {
+              "trust_domain": "SYNTHETIC_TEST_ONLY",
+              "trust_status": "SYNTHETIC_ASSUMED",
+              "event_integrity_status": "VERIFIED",
+              "source_authenticity": "UNVERIFIED",
+              "authenticity_claim": false
+            },
+            "record_digest": "21c469cd47afafd118e8bc9b63bdba315f8aefca56a3de502fbabfdce4ddcaf9"
+          },
+          {
+            "record_type": "EVENT",
+            "record_id": "event:3ee5b6d8-19f8-43a5-a494-aa6dbbfe3cc2",
+            "scope": {
+              "session_id": "d638beda-c8c8-4306-9620-bfb235fe4ccc",
+              "source_type": "codex_exec_json",
+              "connection_id": null,
+              "native_thread_id": "benchmark-thread",
+              "turn_id": "benchmark-turn",
+              "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+              "source_contract_version": "0.1.0",
+              "collector_epoch": "synthetic-fixture-epoch"
+            },
+            "references": [
+              {
+                "record_id": "fact:rf-c9106a97a65b5a6151aceaa09a93a1478348c74d5897ace27657cda74e78b256",
+                "record_type": "FACT"
+              },
+              {
+                "record_id": "trust:3ee5b6d8-19f8-43a5-a494-aa6dbbfe3cc2",
+                "record_type": "TRUST"
+              },
+              {
+                "record_id": "source:codex_exec_json/common-event-0.2.0/adapter-0.1.0@0.1.0",
+                "record_type": "SOURCE_CONTRACT"
+              }
+            ],
+            "payload": {
+              "event_id": "3ee5b6d8-19f8-43a5-a494-aa6dbbfe3cc2",
+              "event_type": "TOOL_STARTED",
+              "collection_sequence_number": 3,
+              "observation_status": "MOCK",
+              "capture_coverage": {
+                "state": "UNKNOWN",
+                "capture_mode": "metadata",
+                "redacted": false,
+                "truncated": false,
+                "gap": false
+              }
+            },
+            "record_digest": "591dd9e74d0fc0555af18bec1ed317e1669c1b88de03ac4b5e51f2d87aa63edb"
+          },
+          {
+            "record_type": "FACT",
+            "record_id": "fact:rf-c9106a97a65b5a6151aceaa09a93a1478348c74d5897ace27657cda74e78b256",
+            "scope": {
+              "session_id": "d638beda-c8c8-4306-9620-bfb235fe4ccc",
+              "source_type": "codex_exec_json",
+              "connection_id": null,
+              "native_thread_id": "benchmark-thread",
+              "turn_id": "benchmark-turn",
+              "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+              "source_contract_version": "0.1.0",
+              "collector_epoch": "synthetic-fixture-epoch"
+            },
+            "references": [
+              {
+                "record_id": "event:3ee5b6d8-19f8-43a5-a494-aa6dbbfe3cc2",
+                "record_type": "EVENT"
+              },
+              {
+                "record_id": "trust:3ee5b6d8-19f8-43a5-a494-aa6dbbfe3cc2",
+                "record_type": "TRUST"
+              },
+              {
+                "record_id": "source:codex_exec_json/common-event-0.2.0/adapter-0.1.0@0.1.0",
+                "record_type": "SOURCE_CONTRACT"
+              },
+              {
+                "record_id": "result:wr-ddede486a7161e6bd5f385c0",
+                "record_type": "RULE_RESULT"
+              }
+            ],
+            "payload": {
+              "fact_id": "rf-c9106a97a65b5a6151aceaa09a93a1478348c74d5897ace27657cda74e78b256",
+              "predicate_id": "ToolStarted@1.0.0",
+              "source_type": "codex_exec_json",
+              "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+              "source_contract_version": "0.1.0",
+              "operation_identity": {
+                "id": "generated-op-3",
+                "kind": "item_id"
+              },
+              "operation_key": null,
+              "evidence_role": "counted-operation",
+              "derivation_rule_id": "P15-TOOL-START-REPORTED",
+              "derivation_rule_version": "1.0.0"
+            },
+            "record_digest": "c5980b50c91d2ca34a49c3e1177bae2edbca0e899e7c9c41ad783e4e3c607d22"
+          },
+          {
+            "record_type": "TRUST",
+            "record_id": "trust:3ee5b6d8-19f8-43a5-a494-aa6dbbfe3cc2",
+            "scope": {
+              "session_id": "d638beda-c8c8-4306-9620-bfb235fe4ccc",
+              "source_type": "codex_exec_json",
+              "connection_id": null,
+              "native_thread_id": "benchmark-thread",
+              "turn_id": "benchmark-turn",
+              "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+              "source_contract_version": "0.1.0",
+              "collector_epoch": "synthetic-fixture-epoch"
+            },
+            "references": [
+              {
+                "record_id": "event:3ee5b6d8-19f8-43a5-a494-aa6dbbfe3cc2",
+                "record_type": "EVENT"
+              },
+              {
+                "record_id": "source:codex_exec_json/common-event-0.2.0/adapter-0.1.0@0.1.0",
+                "record_type": "SOURCE_CONTRACT"
+              }
+            ],
+            "payload": {
+              "trust_domain": "SYNTHETIC_TEST_ONLY",
+              "trust_status": "SYNTHETIC_ASSUMED",
+              "event_integrity_status": "VERIFIED",
+              "source_authenticity": "UNVERIFIED",
+              "authenticity_claim": false
+            },
+            "record_digest": "54fe0b25c6daf8caca8a5f6d9ace836b09c42a739595d0f4d5751cbab7f98aeb"
+          },
+          {
+            "record_type": "EVENT",
+            "record_id": "event:cc66804d-048b-4559-89ac-c786e776fc1f",
+            "scope": {
+              "session_id": "d638beda-c8c8-4306-9620-bfb235fe4ccc",
+              "source_type": "codex_exec_json",
+              "connection_id": null,
+              "native_thread_id": "benchmark-thread",
+              "turn_id": "benchmark-turn",
+              "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+              "source_contract_version": "0.1.0",
+              "collector_epoch": "synthetic-fixture-epoch"
+            },
+            "references": [
+              {
+                "record_id": "fact:rf-ce0a818be8861cc8f3ae89856aea775eb577c50d4c89711d263e8e718a3bf4c8",
+                "record_type": "FACT"
+              },
+              {
+                "record_id": "trust:cc66804d-048b-4559-89ac-c786e776fc1f",
+                "record_type": "TRUST"
+              },
+              {
+                "record_id": "source:codex_exec_json/common-event-0.2.0/adapter-0.1.0@0.1.0",
+                "record_type": "SOURCE_CONTRACT"
+              }
+            ],
+            "payload": {
+              "event_id": "cc66804d-048b-4559-89ac-c786e776fc1f",
+              "event_type": "TOOL_STARTED",
+              "collection_sequence_number": 1,
+              "observation_status": "MOCK",
+              "capture_coverage": {
+                "state": "UNKNOWN",
+                "capture_mode": "metadata",
+                "redacted": false,
+                "truncated": false,
+                "gap": false
+              }
+            },
+            "record_digest": "d13e1e92c2cecc99bf9dbc720692fa30c1c6255e9dd6757edf3b1551ae9280b2"
+          },
+          {
+            "record_type": "FACT",
+            "record_id": "fact:rf-ce0a818be8861cc8f3ae89856aea775eb577c50d4c89711d263e8e718a3bf4c8",
+            "scope": {
+              "session_id": "d638beda-c8c8-4306-9620-bfb235fe4ccc",
+              "source_type": "codex_exec_json",
+              "connection_id": null,
+              "native_thread_id": "benchmark-thread",
+              "turn_id": "benchmark-turn",
+              "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+              "source_contract_version": "0.1.0",
+              "collector_epoch": "synthetic-fixture-epoch"
+            },
+            "references": [
+              {
+                "record_id": "event:cc66804d-048b-4559-89ac-c786e776fc1f",
+                "record_type": "EVENT"
+              },
+              {
+                "record_id": "trust:cc66804d-048b-4559-89ac-c786e776fc1f",
+                "record_type": "TRUST"
+              },
+              {
+                "record_id": "source:codex_exec_json/common-event-0.2.0/adapter-0.1.0@0.1.0",
+                "record_type": "SOURCE_CONTRACT"
+              },
+              {
+                "record_id": "result:wr-ddede486a7161e6bd5f385c0",
+                "record_type": "RULE_RESULT"
+              }
+            ],
+            "payload": {
+              "fact_id": "rf-ce0a818be8861cc8f3ae89856aea775eb577c50d4c89711d263e8e718a3bf4c8",
+              "predicate_id": "ToolStarted@1.0.0",
+              "source_type": "codex_exec_json",
+              "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+              "source_contract_version": "0.1.0",
+              "operation_identity": {
+                "id": "generated-op-1",
+                "kind": "item_id"
+              },
+              "operation_key": null,
+              "evidence_role": "counted-operation",
+              "derivation_rule_id": "P15-TOOL-START-REPORTED",
+              "derivation_rule_version": "1.0.0"
+            },
+            "record_digest": "9a76afcacffb20d7447fa4ddbb7c7693e54bfc56705aae6041a256d01d103c04"
+          },
+          {
+            "record_type": "TRUST",
+            "record_id": "trust:cc66804d-048b-4559-89ac-c786e776fc1f",
+            "scope": {
+              "session_id": "d638beda-c8c8-4306-9620-bfb235fe4ccc",
+              "source_type": "codex_exec_json",
+              "connection_id": null,
+              "native_thread_id": "benchmark-thread",
+              "turn_id": "benchmark-turn",
+              "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+              "source_contract_version": "0.1.0",
+              "collector_epoch": "synthetic-fixture-epoch"
+            },
+            "references": [
+              {
+                "record_id": "event:cc66804d-048b-4559-89ac-c786e776fc1f",
+                "record_type": "EVENT"
+              },
+              {
+                "record_id": "source:codex_exec_json/common-event-0.2.0/adapter-0.1.0@0.1.0",
+                "record_type": "SOURCE_CONTRACT"
+              }
+            ],
+            "payload": {
+              "trust_domain": "SYNTHETIC_TEST_ONLY",
+              "trust_status": "SYNTHETIC_ASSUMED",
+              "event_integrity_status": "VERIFIED",
+              "source_authenticity": "UNVERIFIED",
+              "authenticity_claim": false
+            },
+            "record_digest": "1d82ede50c0cd5695ead19d9f9dfd28fdfaa67dbcd2e574ecf54e1c01e8c48a1"
+          },
+          {
+            "record_type": "RULE_RESULT",
+            "record_id": "result:wr-ddede486a7161e6bd5f385c0",
+            "scope": {
+              "session_id": "d638beda-c8c8-4306-9620-bfb235fe4ccc",
+              "source_type": "codex_exec_json",
+              "connection_id": null,
+              "native_thread_id": "benchmark-thread",
+              "turn_id": "benchmark-turn",
+              "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+              "source_contract_version": "0.1.0",
+              "collector_epoch": "synthetic-fixture-epoch"
+            },
+            "references": [
+              {
+                "record_id": "fact:rf-a4dba71b5df9e2f861bf14d5b774e1f6c7be19ab2ad4f34c41005f5dd8ed155a",
+                "record_type": "FACT"
+              },
+              {
+                "record_id": "fact:rf-c9106a97a65b5a6151aceaa09a93a1478348c74d5897ace27657cda74e78b256",
+                "record_type": "FACT"
+              },
+              {
+                "record_id": "fact:rf-ce0a818be8861cc8f3ae89856aea775eb577c50d4c89711d263e8e718a3bf4c8",
+                "record_type": "FACT"
+              },
+              {
+                "record_id": "coverage:benchmark-count-3",
+                "record_type": "COVERAGE"
+              },
+              {
+                "record_id": "source:codex_exec_json/common-event-0.2.0/adapter-0.1.0@0.1.0",
+                "record_type": "SOURCE_CONTRACT"
+              }
+            ],
+            "payload": {
+              "truth_value": "FALSE",
+              "evaluation_status": "EVALUATED",
+              "rule_id": "P15-PER-TURN-DISTINCT-OPERATION-COUNT",
+              "rule_version": "1.0.0",
+              "distinct_operation_count_lower_bound": 3,
+              "operation_count_limit": 4,
+              "policy_reference": {
+                "policy_id": "policy-event-window-limit",
+                "version": "1.0.0",
+                "digest": "c00901b4b75be4600fbf8fb3cf07c75c82bf4465706ff5ecab1d0b2855e69dd5",
+                "authority": "RESEARCHER_AUTHORED"
+              },
+              "completeness": "COMPLETE",
+              "trust_summary": {
+                "trust_domain": "SYNTHETIC_TEST_ONLY",
+                "synthetic_assertions_accepted": true,
+                "source_authenticity": "UNVERIFIED",
+                "authenticity_claim": false,
+                "unresolved_identity_count": 0,
+                "untrusted_fact_count": 0
+              },
+              "unresolved_conditions": [
+                "verified synthetic complete window is within the count limit"
+              ],
+              "conflicts": []
+            },
+            "record_digest": "c205c9c7dfd96c33daee6ccfc981e9eea81a561117c04683eec11cab1e2601c8"
+          }
+        ],
+        "previous_page_digest": null,
+        "page_bytes": 13556,
+        "page_digest": "796dccc9f3cffb8c1970dbd268f20bcad080cd8679f7cbc2b3dc4369ca6b4d74"
+      }
+    ],
+    "manifest": {
+      "delivery_protocol_version": "bounded-evidence-delivery.v1",
+      "analysis_id": "ar-f8d4b3a51b1f533fdaf13bcddff9898e04d38d0207ba0de41766dd3067152318",
+      "window_id": "benchmark-count-3",
+      "result_id": "wr-ddede486a7161e6bd5f385c0",
+      "page_count": 1,
+      "record_count": 12,
+      "total_bytes": 13556,
+      "total_references": 33,
+      "page_digests": [
+        "796dccc9f3cffb8c1970dbd268f20bcad080cd8679f7cbc2b3dc4369ca6b4d74"
+      ],
+      "final_page_digest": "796dccc9f3cffb8c1970dbd268f20bcad080cd8679f7cbc2b3dc4369ca6b4d74",
+      "reference_resolution_status": "RESOLVED",
+      "manifest_digest": "f096ac6a6bf76c67b2e8371596ae68c3f9989b451b72148783291960a1f6ca3b"
+    },
+    "total_bytes_including_manifest": 14146,
+    "consumer_receipt": "NOT_IMPLEMENTED",
+    "reference_resolution": {
+      "status": "RESOLVED",
+      "resolved_references": 33,
+      "record_count": 12
+    },
+    "caps": {
+      "maxPageBytes": 65536,
+      "maxTotalBytes": 1048576,
+      "maxPages": 64,
+      "maxRecords": 10000,
+      "maxReferences": 10000
+    }
+  }
+}

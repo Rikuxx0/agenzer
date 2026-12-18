@@ -17,6 +17,9 @@ function comparable(event) {
   };
 }
 function compareTraces(traceA, traceB) {
+  if (!Array.isArray(traceA) || !Array.isArray(traceB)) {
+    return { status: 'UNAVAILABLE', reason: 'TRACE_INPUT_INVALID', counts: { a: Array.isArray(traceA) ? traceA.length : null, b: Array.isArray(traceB) ? traceB.length : null } };
+  }
   const a = orderEvents(traceA).events; const b = orderEvents(traceB).events;
   if (a.length > MAX_LCS_EVENTS || b.length > MAX_LCS_EVENTS) return { status: 'UNAVAILABLE', reason: 'TRACE_TOO_LARGE_FOR_EXACT_ALIGNMENT', max_events_per_trace: MAX_LCS_EVENTS, counts: { a: a.length, b: b.length } };
   const rows = a.length + 1; const cols = b.length + 1; const dp = Array.from({ length: rows }, () => new Uint16Array(cols));

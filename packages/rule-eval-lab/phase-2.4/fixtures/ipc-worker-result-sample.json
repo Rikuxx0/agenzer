@@ -1,0 +1,1070 @@
+{
+  "supervisor": {
+    "status": "COMPLETED",
+    "sender_input_bytes": 6076,
+    "output_bytes": 36023,
+    "termination_reason": "NORMAL_EXIT"
+  },
+  "result": {
+    "protocol_version": "bounded-worker-result.v1",
+    "process_status": "COMPLETE",
+    "protocol_error": null,
+    "canonical_model_b": {
+      "truth_value": "TRUE",
+      "evaluation_status": "PARTIAL",
+      "pre_trace_truth_diagnostic": "TRUE",
+      "completeness": "PARTIAL",
+      "distinct_operation_count_lower_bound": 8,
+      "operation_count_limit": 2,
+      "evidence_reference_count": 8,
+      "evidence_trace_bytes": 6246,
+      "trace_limit_bytes": 262144,
+      "unresolved_conditions": [
+        "positive trusted lower bound exceeds the count limit"
+      ]
+    },
+    "witness_extraction": {
+      "status": "CANDIDATE",
+      "reason": "independent_verification_required",
+      "witness_bytes": 10552
+    },
+    "witness": {
+      "witness_contract_version": "operation-count-witness.v1",
+      "rule": {
+        "ast_version": "model-b-rule.v1",
+        "rule_id": "P15-PER-TURN-DISTINCT-OPERATION-COUNT",
+        "rule_version": "1.0.0",
+        "threshold": 2
+      },
+      "predicate": "DistinctTrustedOperations(Window, Scope) > Threshold",
+      "scope": {
+        "session_id": "ipc-sample-session",
+        "source_type": "agenzer.synthetic_fixture",
+        "connection_id": "ipc-sample-connection",
+        "native_thread_id": "ipc-sample-thread",
+        "turn_id": "ipc-sample-turn"
+      },
+      "window": {
+        "window_id": "phase-2.4-ipc-sample-window",
+        "input_protocol_version": "bounded-window-input.v1",
+        "collector_epochs": [
+          "epoch-1"
+        ],
+        "header_digest": "6ab4a776fc5f25ba23701f9bdf9bf67236d1e60916506f7df23e0073f23135cc",
+        "manifest_digest": "d0f1443eb61b96c34d564f31ebb4b1870c0f32b408599cb13a9cde34e637e926",
+        "membership_status": "VALIDATED_COMPLETE_WINDOW"
+      },
+      "claim": {
+        "kind": "POSITIVE_COUNT_LOWER_BOUND",
+        "operator": ">",
+        "threshold": 2,
+        "lower_bound": 3,
+        "exact_total_count": false,
+        "claim_scope": "OBSERVED_WINDOW_MEMBERSHIP"
+      },
+      "operation_evidence": [
+        {
+          "stable_operation_identity": "[\"OperationKey\",\"agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id\",\"{\\\"connection_id\\\":\\\"ipc-sample-connection\\\",\\\"correlation_kind\\\":\\\"item_id\\\",\\\"correlation_value\\\":\\\"ipc-sample-operation-0\\\",\\\"native_thread_id\\\":\\\"ipc-sample-thread\\\",\\\"session_id\\\":\\\"ipc-sample-session\\\",\\\"turn_id\\\":\\\"ipc-sample-turn\\\"}\"]",
+          "operation_key": {
+            "type": "OperationKey",
+            "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+            "known": true,
+            "value": "{\"connection_id\":\"ipc-sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"ipc-sample-operation-0\",\"native_thread_id\":\"ipc-sample-thread\",\"session_id\":\"ipc-sample-session\",\"turn_id\":\"ipc-sample-turn\"}"
+          },
+          "session_id": "ipc-sample-session",
+          "source_type": "agenzer.synthetic_fixture",
+          "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+          "source_contract_version": "1.0.0",
+          "collector_epoch": "epoch-1",
+          "turn_id": "ipc-sample-turn",
+          "event_reference": "ipc-sample-event-0",
+          "fact_reference": "ipc-sample-fact-0",
+          "evidence_digest": "c4a02b96ffc199f8069a97a6c8486c94a4d35f5293caf26a7d0e8bbae608073d",
+          "evidence": {
+            "event_id": "ipc-sample-event-0",
+            "fact_id": "ipc-sample-fact-0",
+            "operation_identity": {
+              "id": "ipc-sample-operation-0",
+              "kind": "item_id"
+            },
+            "operation_key": {
+              "type": "OperationKey",
+              "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+              "known": true,
+              "value": "{\"connection_id\":\"ipc-sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"ipc-sample-operation-0\",\"native_thread_id\":\"ipc-sample-thread\",\"session_id\":\"ipc-sample-session\",\"turn_id\":\"ipc-sample-turn\"}"
+            },
+            "predicate_id": "ToolStarted@1.0.0",
+            "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+            "source_contract_version": "1.0.0",
+            "source_type": "agenzer.synthetic_fixture",
+            "collector_epoch": "epoch-1",
+            "session_id": "ipc-sample-session",
+            "connection_id": "ipc-sample-connection",
+            "native_thread_id": "ipc-sample-thread",
+            "turn_id": "ipc-sample-turn",
+            "evidence_role": "counted-operation",
+            "derivation_rule_id": "P15-TOOL-START-REPORTED",
+            "derivation_rule_version": "1.0.0",
+            "event_type": "TOOL_STARTED",
+            "collection_sequence_number": 1,
+            "observation_status": "MOCK",
+            "capture_coverage": {
+              "state": "COMPLETE",
+              "capture_mode": "metadata",
+              "redacted": false,
+              "truncated": false,
+              "gap": false
+            },
+            "trust_status": "SYNTHETIC_ASSUMED",
+            "evidence_integrity_status": "VERIFIED"
+          },
+          "trust_requirements": {
+            "trust_domain": "SYNTHETIC_TEST_ONLY",
+            "required_trust_status": "SYNTHETIC_ASSUMED",
+            "required_integrity_status": "VERIFIED",
+            "source_authenticity": "UNVERIFIED"
+          },
+          "provenance": {
+            "predicate_id": "ToolStarted@1.0.0",
+            "derivation_rule_id": "P15-TOOL-START-REPORTED",
+            "derivation_rule_version": "1.0.0",
+            "event_type": "TOOL_STARTED",
+            "native_order_used": false
+          }
+        },
+        {
+          "stable_operation_identity": "[\"OperationKey\",\"agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id\",\"{\\\"connection_id\\\":\\\"ipc-sample-connection\\\",\\\"correlation_kind\\\":\\\"item_id\\\",\\\"correlation_value\\\":\\\"ipc-sample-operation-1\\\",\\\"native_thread_id\\\":\\\"ipc-sample-thread\\\",\\\"session_id\\\":\\\"ipc-sample-session\\\",\\\"turn_id\\\":\\\"ipc-sample-turn\\\"}\"]",
+          "operation_key": {
+            "type": "OperationKey",
+            "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+            "known": true,
+            "value": "{\"connection_id\":\"ipc-sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"ipc-sample-operation-1\",\"native_thread_id\":\"ipc-sample-thread\",\"session_id\":\"ipc-sample-session\",\"turn_id\":\"ipc-sample-turn\"}"
+          },
+          "session_id": "ipc-sample-session",
+          "source_type": "agenzer.synthetic_fixture",
+          "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+          "source_contract_version": "1.0.0",
+          "collector_epoch": "epoch-1",
+          "turn_id": "ipc-sample-turn",
+          "event_reference": "ipc-sample-event-1",
+          "fact_reference": "ipc-sample-fact-1",
+          "evidence_digest": "ef67c265c3c153ed4a262992a6ccba9dcad002c43acc6488c6f6e90a501ecbff",
+          "evidence": {
+            "event_id": "ipc-sample-event-1",
+            "fact_id": "ipc-sample-fact-1",
+            "operation_identity": {
+              "id": "ipc-sample-operation-1",
+              "kind": "item_id"
+            },
+            "operation_key": {
+              "type": "OperationKey",
+              "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+              "known": true,
+              "value": "{\"connection_id\":\"ipc-sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"ipc-sample-operation-1\",\"native_thread_id\":\"ipc-sample-thread\",\"session_id\":\"ipc-sample-session\",\"turn_id\":\"ipc-sample-turn\"}"
+            },
+            "predicate_id": "ToolStarted@1.0.0",
+            "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+            "source_contract_version": "1.0.0",
+            "source_type": "agenzer.synthetic_fixture",
+            "collector_epoch": "epoch-1",
+            "session_id": "ipc-sample-session",
+            "connection_id": "ipc-sample-connection",
+            "native_thread_id": "ipc-sample-thread",
+            "turn_id": "ipc-sample-turn",
+            "evidence_role": "counted-operation",
+            "derivation_rule_id": "P15-TOOL-START-REPORTED",
+            "derivation_rule_version": "1.0.0",
+            "event_type": "TOOL_STARTED",
+            "collection_sequence_number": 2,
+            "observation_status": "MOCK",
+            "capture_coverage": {
+              "state": "COMPLETE",
+              "capture_mode": "metadata",
+              "redacted": false,
+              "truncated": false,
+              "gap": false
+            },
+            "trust_status": "SYNTHETIC_ASSUMED",
+            "evidence_integrity_status": "VERIFIED"
+          },
+          "trust_requirements": {
+            "trust_domain": "SYNTHETIC_TEST_ONLY",
+            "required_trust_status": "SYNTHETIC_ASSUMED",
+            "required_integrity_status": "VERIFIED",
+            "source_authenticity": "UNVERIFIED"
+          },
+          "provenance": {
+            "predicate_id": "ToolStarted@1.0.0",
+            "derivation_rule_id": "P15-TOOL-START-REPORTED",
+            "derivation_rule_version": "1.0.0",
+            "event_type": "TOOL_STARTED",
+            "native_order_used": false
+          }
+        },
+        {
+          "stable_operation_identity": "[\"OperationKey\",\"agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id\",\"{\\\"connection_id\\\":\\\"ipc-sample-connection\\\",\\\"correlation_kind\\\":\\\"item_id\\\",\\\"correlation_value\\\":\\\"ipc-sample-operation-2\\\",\\\"native_thread_id\\\":\\\"ipc-sample-thread\\\",\\\"session_id\\\":\\\"ipc-sample-session\\\",\\\"turn_id\\\":\\\"ipc-sample-turn\\\"}\"]",
+          "operation_key": {
+            "type": "OperationKey",
+            "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+            "known": true,
+            "value": "{\"connection_id\":\"ipc-sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"ipc-sample-operation-2\",\"native_thread_id\":\"ipc-sample-thread\",\"session_id\":\"ipc-sample-session\",\"turn_id\":\"ipc-sample-turn\"}"
+          },
+          "session_id": "ipc-sample-session",
+          "source_type": "agenzer.synthetic_fixture",
+          "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+          "source_contract_version": "1.0.0",
+          "collector_epoch": "epoch-1",
+          "turn_id": "ipc-sample-turn",
+          "event_reference": "ipc-sample-event-2",
+          "fact_reference": "ipc-sample-fact-2",
+          "evidence_digest": "8e36271d1b0d80b7ea0211bfdb2bd46b6d7588f697491c65662ff2dd85314988",
+          "evidence": {
+            "event_id": "ipc-sample-event-2",
+            "fact_id": "ipc-sample-fact-2",
+            "operation_identity": {
+              "id": "ipc-sample-operation-2",
+              "kind": "item_id"
+            },
+            "operation_key": {
+              "type": "OperationKey",
+              "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+              "known": true,
+              "value": "{\"connection_id\":\"ipc-sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"ipc-sample-operation-2\",\"native_thread_id\":\"ipc-sample-thread\",\"session_id\":\"ipc-sample-session\",\"turn_id\":\"ipc-sample-turn\"}"
+            },
+            "predicate_id": "ToolStarted@1.0.0",
+            "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+            "source_contract_version": "1.0.0",
+            "source_type": "agenzer.synthetic_fixture",
+            "collector_epoch": "epoch-1",
+            "session_id": "ipc-sample-session",
+            "connection_id": "ipc-sample-connection",
+            "native_thread_id": "ipc-sample-thread",
+            "turn_id": "ipc-sample-turn",
+            "evidence_role": "counted-operation",
+            "derivation_rule_id": "P15-TOOL-START-REPORTED",
+            "derivation_rule_version": "1.0.0",
+            "event_type": "TOOL_STARTED",
+            "collection_sequence_number": 3,
+            "observation_status": "MOCK",
+            "capture_coverage": {
+              "state": "COMPLETE",
+              "capture_mode": "metadata",
+              "redacted": false,
+              "truncated": false,
+              "gap": false
+            },
+            "trust_status": "SYNTHETIC_ASSUMED",
+            "evidence_integrity_status": "VERIFIED"
+          },
+          "trust_requirements": {
+            "trust_domain": "SYNTHETIC_TEST_ONLY",
+            "required_trust_status": "SYNTHETIC_ASSUMED",
+            "required_integrity_status": "VERIFIED",
+            "source_authenticity": "UNVERIFIED"
+          },
+          "provenance": {
+            "predicate_id": "ToolStarted@1.0.0",
+            "derivation_rule_id": "P15-TOOL-START-REPORTED",
+            "derivation_rule_version": "1.0.0",
+            "event_type": "TOOL_STARTED",
+            "native_order_used": false
+          }
+        }
+      ],
+      "trust_references": {
+        "trust_domain": "SYNTHETIC_TEST_ONLY",
+        "evidence_trust_status": "SYNTHETIC_ASSUMED",
+        "source_authenticity": "UNVERIFIED",
+        "authentication_claim": false
+      },
+      "coverage_context": {
+        "state": "COMPLETE_FOR_DECLARED_SCOPE",
+        "closed_world": true,
+        "synthetic_seal_verified": true,
+        "known_gap_count": 0,
+        "coverage_id": null,
+        "negative_claims_supported": false
+      },
+      "provenance": {
+        "derivation_rule_id": "P15-TOOL-START-REPORTED",
+        "derivation_rule_version": "1.0.0",
+        "selection_rule": "LEXICOGRAPHIC_STABLE_OPERATION_IDENTITY_THEN_EVENT_AND_FACT_REFERENCE",
+        "native_causality_inferred": false
+      },
+      "resource_usage": {
+        "witness_operation_count": 3,
+        "distinct_trusted_operation_count_observed": 8,
+        "input_event_count": 8,
+        "witness_state_bytes": 4723,
+        "witness_output_evidence_bytes": 8656,
+        "source_authenticity": "UNVERIFIED"
+      },
+      "completeness": "CARDINALITY_MINIMAL_FOR_POSITIVE_THRESHOLD",
+      "digest": "63275454ac55e0960dad1ff83b07bf87452ad8d0a7f78b5daa0a2d7db6e60f3f"
+    },
+    "witness_verification": {
+      "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+      "verified": true,
+      "claim": "POSITIVE_COUNT_LOWER_BOUND",
+      "threshold": 2,
+      "lower_bound": 3,
+      "exact_total_count": false,
+      "source_authenticity": "UNVERIFIED",
+      "witness_bytes": 10552
+    },
+    "witness_delivery": {
+      "status": "PRODUCER_COMPLETE",
+      "pages": [
+        {
+          "delivery_protocol_version": "bounded-evidence-delivery.v1",
+          "analysis_id": "analysis:phase-2.4-ipc-sample-window",
+          "window_id": "phase-2.4-ipc-sample-window",
+          "result_id": "result:witness:63275454ac55e0960dad1ff8",
+          "page_index": 0,
+          "page_type": "WITNESS_EVIDENCE_PAGE",
+          "record_count": 12,
+          "records": [
+            {
+              "record_type": "SOURCE_CONTRACT",
+              "record_id": "source:agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0@1.0.0",
+              "scope": {
+                "session_id": "ipc-sample-session",
+                "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+                "source_contract_version": "1.0.0",
+                "collector_epoch": "epoch-1"
+              },
+              "references": [],
+              "payload": {
+                "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+                "source_contract_version": "1.0.0"
+              },
+              "record_digest": "bd7d3ca97dec4bc2a3b27ea2586cac2ab6e4708a6a6efaa3c07d5c96dd27843d"
+            },
+            {
+              "record_type": "COVERAGE",
+              "record_id": "coverage:phase-2.4-ipc-sample-window",
+              "scope": {
+                "session_id": "ipc-sample-session",
+                "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+                "source_contract_version": "1.0.0",
+                "collector_epoch": "epoch-1"
+              },
+              "references": [
+                {
+                  "record_id": "result:witness:63275454ac55e0960dad1ff8",
+                  "record_type": "RULE_RESULT"
+                }
+              ],
+              "payload": {
+                "state": "COMPLETE_FOR_DECLARED_SCOPE",
+                "closed_world": true,
+                "synthetic_seal_verified": true,
+                "known_gap_count": 0,
+                "coverage_id": null,
+                "negative_claims_supported": false
+              },
+              "record_digest": "64236ac56d0e9dad2e763a6e182c09775c528f6e1020f8a65a4e014090cb74dc"
+            },
+            {
+              "record_type": "EVENT",
+              "record_id": "event:ipc-sample-event-0",
+              "scope": {
+                "session_id": "ipc-sample-session",
+                "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+                "source_contract_version": "1.0.0",
+                "collector_epoch": "epoch-1"
+              },
+              "references": [
+                {
+                  "record_id": "fact:ipc-sample-fact-0",
+                  "record_type": "FACT"
+                },
+                {
+                  "record_id": "trust:ipc-sample-event-0",
+                  "record_type": "TRUST"
+                },
+                {
+                  "record_id": "source:agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0@1.0.0",
+                  "record_type": "SOURCE_CONTRACT"
+                }
+              ],
+              "payload": {
+                "event_id": "ipc-sample-event-0",
+                "event_type": "TOOL_STARTED",
+                "collection_sequence_number": 1,
+                "observation_status": "MOCK"
+              },
+              "record_digest": "118bad8de72b227bd8760e6968ed05128b6d2345539edff57edf8c04826728d8"
+            },
+            {
+              "record_type": "FACT",
+              "record_id": "fact:ipc-sample-fact-0",
+              "scope": {
+                "session_id": "ipc-sample-session",
+                "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+                "source_contract_version": "1.0.0",
+                "collector_epoch": "epoch-1"
+              },
+              "references": [
+                {
+                  "record_id": "event:ipc-sample-event-0",
+                  "record_type": "EVENT"
+                },
+                {
+                  "record_id": "trust:ipc-sample-event-0",
+                  "record_type": "TRUST"
+                },
+                {
+                  "record_id": "source:agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0@1.0.0",
+                  "record_type": "SOURCE_CONTRACT"
+                },
+                {
+                  "record_id": "result:witness:63275454ac55e0960dad1ff8",
+                  "record_type": "RULE_RESULT"
+                }
+              ],
+              "payload": {
+                "fact_id": "ipc-sample-fact-0",
+                "predicate_id": "ToolStarted@1.0.0",
+                "operation_key": {
+                  "type": "OperationKey",
+                  "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+                  "known": true,
+                  "value": "{\"connection_id\":\"ipc-sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"ipc-sample-operation-0\",\"native_thread_id\":\"ipc-sample-thread\",\"session_id\":\"ipc-sample-session\",\"turn_id\":\"ipc-sample-turn\"}"
+                },
+                "evidence_digest": "c4a02b96ffc199f8069a97a6c8486c94a4d35f5293caf26a7d0e8bbae608073d",
+                "derivation_rule_id": "P15-TOOL-START-REPORTED",
+                "derivation_rule_version": "1.0.0"
+              },
+              "record_digest": "cdbc452cc7436bddcbc8db57631934f884a15677ebf2b621c0c0bbd2092186ba"
+            },
+            {
+              "record_type": "TRUST",
+              "record_id": "trust:ipc-sample-event-0",
+              "scope": {
+                "session_id": "ipc-sample-session",
+                "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+                "source_contract_version": "1.0.0",
+                "collector_epoch": "epoch-1"
+              },
+              "references": [
+                {
+                  "record_id": "event:ipc-sample-event-0",
+                  "record_type": "EVENT"
+                },
+                {
+                  "record_id": "source:agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0@1.0.0",
+                  "record_type": "SOURCE_CONTRACT"
+                }
+              ],
+              "payload": {
+                "trust_domain": "SYNTHETIC_TEST_ONLY",
+                "trust_status": "SYNTHETIC_ASSUMED",
+                "event_integrity_status": "VERIFIED",
+                "source_authenticity": "UNVERIFIED",
+                "authentication_claim": false
+              },
+              "record_digest": "e1e4a772f709850f52e4c5beb00ac3f74f41c4a964ec312a59936173f4a0b101"
+            },
+            {
+              "record_type": "EVENT",
+              "record_id": "event:ipc-sample-event-1",
+              "scope": {
+                "session_id": "ipc-sample-session",
+                "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+                "source_contract_version": "1.0.0",
+                "collector_epoch": "epoch-1"
+              },
+              "references": [
+                {
+                  "record_id": "fact:ipc-sample-fact-1",
+                  "record_type": "FACT"
+                },
+                {
+                  "record_id": "trust:ipc-sample-event-1",
+                  "record_type": "TRUST"
+                },
+                {
+                  "record_id": "source:agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0@1.0.0",
+                  "record_type": "SOURCE_CONTRACT"
+                }
+              ],
+              "payload": {
+                "event_id": "ipc-sample-event-1",
+                "event_type": "TOOL_STARTED",
+                "collection_sequence_number": 2,
+                "observation_status": "MOCK"
+              },
+              "record_digest": "387537f60a57e4cadfe40f36a494b5f548f133dc41ec66ab549643ff2805079d"
+            },
+            {
+              "record_type": "FACT",
+              "record_id": "fact:ipc-sample-fact-1",
+              "scope": {
+                "session_id": "ipc-sample-session",
+                "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+                "source_contract_version": "1.0.0",
+                "collector_epoch": "epoch-1"
+              },
+              "references": [
+                {
+                  "record_id": "event:ipc-sample-event-1",
+                  "record_type": "EVENT"
+                },
+                {
+                  "record_id": "trust:ipc-sample-event-1",
+                  "record_type": "TRUST"
+                },
+                {
+                  "record_id": "source:agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0@1.0.0",
+                  "record_type": "SOURCE_CONTRACT"
+                },
+                {
+                  "record_id": "result:witness:63275454ac55e0960dad1ff8",
+                  "record_type": "RULE_RESULT"
+                }
+              ],
+              "payload": {
+                "fact_id": "ipc-sample-fact-1",
+                "predicate_id": "ToolStarted@1.0.0",
+                "operation_key": {
+                  "type": "OperationKey",
+                  "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+                  "known": true,
+                  "value": "{\"connection_id\":\"ipc-sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"ipc-sample-operation-1\",\"native_thread_id\":\"ipc-sample-thread\",\"session_id\":\"ipc-sample-session\",\"turn_id\":\"ipc-sample-turn\"}"
+                },
+                "evidence_digest": "ef67c265c3c153ed4a262992a6ccba9dcad002c43acc6488c6f6e90a501ecbff",
+                "derivation_rule_id": "P15-TOOL-START-REPORTED",
+                "derivation_rule_version": "1.0.0"
+              },
+              "record_digest": "c5358aa9849be734b498444131eb6b605ad4a1735e9ac82603bae7ff857bc099"
+            },
+            {
+              "record_type": "TRUST",
+              "record_id": "trust:ipc-sample-event-1",
+              "scope": {
+                "session_id": "ipc-sample-session",
+                "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+                "source_contract_version": "1.0.0",
+                "collector_epoch": "epoch-1"
+              },
+              "references": [
+                {
+                  "record_id": "event:ipc-sample-event-1",
+                  "record_type": "EVENT"
+                },
+                {
+                  "record_id": "source:agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0@1.0.0",
+                  "record_type": "SOURCE_CONTRACT"
+                }
+              ],
+              "payload": {
+                "trust_domain": "SYNTHETIC_TEST_ONLY",
+                "trust_status": "SYNTHETIC_ASSUMED",
+                "event_integrity_status": "VERIFIED",
+                "source_authenticity": "UNVERIFIED",
+                "authentication_claim": false
+              },
+              "record_digest": "69ca14328c5eae4c4404eba8d2648ba7ec132783863b2ba8c5152f850ffaeac3"
+            },
+            {
+              "record_type": "EVENT",
+              "record_id": "event:ipc-sample-event-2",
+              "scope": {
+                "session_id": "ipc-sample-session",
+                "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+                "source_contract_version": "1.0.0",
+                "collector_epoch": "epoch-1"
+              },
+              "references": [
+                {
+                  "record_id": "fact:ipc-sample-fact-2",
+                  "record_type": "FACT"
+                },
+                {
+                  "record_id": "trust:ipc-sample-event-2",
+                  "record_type": "TRUST"
+                },
+                {
+                  "record_id": "source:agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0@1.0.0",
+                  "record_type": "SOURCE_CONTRACT"
+                }
+              ],
+              "payload": {
+                "event_id": "ipc-sample-event-2",
+                "event_type": "TOOL_STARTED",
+                "collection_sequence_number": 3,
+                "observation_status": "MOCK"
+              },
+              "record_digest": "f3b98e7a67c946af012999df6f1ec0d83b5058768fe3316df19120dd5b860274"
+            },
+            {
+              "record_type": "FACT",
+              "record_id": "fact:ipc-sample-fact-2",
+              "scope": {
+                "session_id": "ipc-sample-session",
+                "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+                "source_contract_version": "1.0.0",
+                "collector_epoch": "epoch-1"
+              },
+              "references": [
+                {
+                  "record_id": "event:ipc-sample-event-2",
+                  "record_type": "EVENT"
+                },
+                {
+                  "record_id": "trust:ipc-sample-event-2",
+                  "record_type": "TRUST"
+                },
+                {
+                  "record_id": "source:agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0@1.0.0",
+                  "record_type": "SOURCE_CONTRACT"
+                },
+                {
+                  "record_id": "result:witness:63275454ac55e0960dad1ff8",
+                  "record_type": "RULE_RESULT"
+                }
+              ],
+              "payload": {
+                "fact_id": "ipc-sample-fact-2",
+                "predicate_id": "ToolStarted@1.0.0",
+                "operation_key": {
+                  "type": "OperationKey",
+                  "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+                  "known": true,
+                  "value": "{\"connection_id\":\"ipc-sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"ipc-sample-operation-2\",\"native_thread_id\":\"ipc-sample-thread\",\"session_id\":\"ipc-sample-session\",\"turn_id\":\"ipc-sample-turn\"}"
+                },
+                "evidence_digest": "8e36271d1b0d80b7ea0211bfdb2bd46b6d7588f697491c65662ff2dd85314988",
+                "derivation_rule_id": "P15-TOOL-START-REPORTED",
+                "derivation_rule_version": "1.0.0"
+              },
+              "record_digest": "30adb5ab7be2c8bbb10dcd7ba046f016f0b591a6d6e12b66b1f39f7ef23fbd58"
+            },
+            {
+              "record_type": "TRUST",
+              "record_id": "trust:ipc-sample-event-2",
+              "scope": {
+                "session_id": "ipc-sample-session",
+                "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+                "source_contract_version": "1.0.0",
+                "collector_epoch": "epoch-1"
+              },
+              "references": [
+                {
+                  "record_id": "event:ipc-sample-event-2",
+                  "record_type": "EVENT"
+                },
+                {
+                  "record_id": "source:agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0@1.0.0",
+                  "record_type": "SOURCE_CONTRACT"
+                }
+              ],
+              "payload": {
+                "trust_domain": "SYNTHETIC_TEST_ONLY",
+                "trust_status": "SYNTHETIC_ASSUMED",
+                "event_integrity_status": "VERIFIED",
+                "source_authenticity": "UNVERIFIED",
+                "authentication_claim": false
+              },
+              "record_digest": "80c7aa75cb71ede8f4f7c474292ff65bc37be06ba9ff57afb9e11ec93b06253f"
+            },
+            {
+              "record_type": "RULE_RESULT",
+              "record_id": "result:witness:63275454ac55e0960dad1ff8",
+              "scope": {
+                "session_id": "ipc-sample-session",
+                "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+                "source_contract_version": "1.0.0",
+                "collector_epoch": "epoch-1"
+              },
+              "references": [
+                {
+                  "record_id": "fact:ipc-sample-fact-0",
+                  "record_type": "FACT"
+                },
+                {
+                  "record_id": "fact:ipc-sample-fact-1",
+                  "record_type": "FACT"
+                },
+                {
+                  "record_id": "fact:ipc-sample-fact-2",
+                  "record_type": "FACT"
+                },
+                {
+                  "record_id": "coverage:phase-2.4-ipc-sample-window",
+                  "record_type": "COVERAGE"
+                },
+                {
+                  "record_id": "source:agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0@1.0.0",
+                  "record_type": "SOURCE_CONTRACT"
+                }
+              ],
+              "payload": {
+                "witness_contract_version": "operation-count-witness.v1",
+                "witness_digest": "63275454ac55e0960dad1ff83b07bf87452ad8d0a7f78b5daa0a2d7db6e60f3f",
+                "verification_status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+                "rule": {
+                  "ast_version": "model-b-rule.v1",
+                  "rule_id": "P15-PER-TURN-DISTINCT-OPERATION-COUNT",
+                  "rule_version": "1.0.0",
+                  "threshold": 2
+                },
+                "predicate": "DistinctTrustedOperations(Window, Scope) > Threshold",
+                "claim": {
+                  "kind": "POSITIVE_COUNT_LOWER_BOUND",
+                  "operator": ">",
+                  "threshold": 2,
+                  "lower_bound": 3,
+                  "exact_total_count": false,
+                  "claim_scope": "OBSERVED_WINDOW_MEMBERSHIP"
+                },
+                "operation_ids": [
+                  "[\"OperationKey\",\"agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id\",\"{\\\"connection_id\\\":\\\"ipc-sample-connection\\\",\\\"correlation_kind\\\":\\\"item_id\\\",\\\"correlation_value\\\":\\\"ipc-sample-operation-0\\\",\\\"native_thread_id\\\":\\\"ipc-sample-thread\\\",\\\"session_id\\\":\\\"ipc-sample-session\\\",\\\"turn_id\\\":\\\"ipc-sample-turn\\\"}\"]",
+                  "[\"OperationKey\",\"agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id\",\"{\\\"connection_id\\\":\\\"ipc-sample-connection\\\",\\\"correlation_kind\\\":\\\"item_id\\\",\\\"correlation_value\\\":\\\"ipc-sample-operation-1\\\",\\\"native_thread_id\\\":\\\"ipc-sample-thread\\\",\\\"session_id\\\":\\\"ipc-sample-session\\\",\\\"turn_id\\\":\\\"ipc-sample-turn\\\"}\"]",
+                  "[\"OperationKey\",\"agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id\",\"{\\\"connection_id\\\":\\\"ipc-sample-connection\\\",\\\"correlation_kind\\\":\\\"item_id\\\",\\\"correlation_value\\\":\\\"ipc-sample-operation-2\\\",\\\"native_thread_id\\\":\\\"ipc-sample-thread\\\",\\\"session_id\\\":\\\"ipc-sample-session\\\",\\\"turn_id\\\":\\\"ipc-sample-turn\\\"}\"]"
+                ],
+                "evidence_references": [
+                  {
+                    "event_id": "ipc-sample-event-0",
+                    "fact_id": "ipc-sample-fact-0",
+                    "evidence_digest": "c4a02b96ffc199f8069a97a6c8486c94a4d35f5293caf26a7d0e8bbae608073d"
+                  },
+                  {
+                    "event_id": "ipc-sample-event-1",
+                    "fact_id": "ipc-sample-fact-1",
+                    "evidence_digest": "ef67c265c3c153ed4a262992a6ccba9dcad002c43acc6488c6f6e90a501ecbff"
+                  },
+                  {
+                    "event_id": "ipc-sample-event-2",
+                    "fact_id": "ipc-sample-fact-2",
+                    "evidence_digest": "8e36271d1b0d80b7ea0211bfdb2bd46b6d7588f697491c65662ff2dd85314988"
+                  }
+                ],
+                "trust_references": {
+                  "trust_domain": "SYNTHETIC_TEST_ONLY",
+                  "evidence_trust_status": "SYNTHETIC_ASSUMED",
+                  "source_authenticity": "UNVERIFIED",
+                  "authentication_claim": false
+                },
+                "coverage_context": {
+                  "state": "COMPLETE_FOR_DECLARED_SCOPE",
+                  "closed_world": true,
+                  "synthetic_seal_verified": true,
+                  "known_gap_count": 0,
+                  "coverage_id": null,
+                  "negative_claims_supported": false
+                },
+                "resource_usage": {
+                  "witness_operation_count": 3,
+                  "distinct_trusted_operation_count_observed": 8,
+                  "input_event_count": 8,
+                  "witness_state_bytes": 4723,
+                  "witness_output_evidence_bytes": 8656,
+                  "source_authenticity": "UNVERIFIED"
+                },
+                "completeness": "CARDINALITY_MINIMAL_FOR_POSITIVE_THRESHOLD",
+                "delivery_completeness": "PENDING_MANIFEST_VERIFICATION"
+              },
+              "record_digest": "a261db009713fbefcf7e1538d31289447c78b24efd4a9c78d4c1707538c259f1"
+            }
+          ],
+          "previous_page_digest": null,
+          "page_bytes": 13501,
+          "page_digest": "a5ff6c459e32b2d8ddae28c4e48325c74b984b9a24c82f2e6967561e3a0b362d"
+        }
+      ],
+      "manifest": {
+        "delivery_protocol_version": "bounded-evidence-delivery.v1",
+        "analysis_id": "analysis:phase-2.4-ipc-sample-window",
+        "window_id": "phase-2.4-ipc-sample-window",
+        "result_id": "result:witness:63275454ac55e0960dad1ff8",
+        "page_count": 1,
+        "record_count": 12,
+        "total_bytes": 13501,
+        "total_references": 33,
+        "page_digests": [
+          "a5ff6c459e32b2d8ddae28c4e48325c74b984b9a24c82f2e6967561e3a0b362d"
+        ],
+        "final_page_digest": "a5ff6c459e32b2d8ddae28c4e48325c74b984b9a24c82f2e6967561e3a0b362d",
+        "reference_resolution_status": "RESOLVED",
+        "manifest_digest": "d9c3fc28c85b1e8527d3db24d0f72ee7a2a98e9d5981acc9aad54be7817a7d85"
+      },
+      "total_bytes_including_manifest": 14082,
+      "consumer_receipt": "NOT_ESTABLISHED",
+      "reference_resolution": {
+        "status": "RESOLVED",
+        "resolved_references": 33,
+        "record_count": 12
+      },
+      "caps": {
+        "maxPageBytes": 65536,
+        "maxTotalBytes": 1048576,
+        "maxPages": 64,
+        "maxRecords": 10000,
+        "maxReferences": 10000
+      },
+      "witness_delivery_status": "VERIFIED",
+      "delivery_complete": true,
+      "verification": {
+        "status": "VERIFIED",
+        "producer_side_complete": true,
+        "delivery_complete": true,
+        "expected_manifest_verified": true,
+        "consumer_receipt": "NOT_ESTABLISHED",
+        "page_count": 1,
+        "record_count": 12,
+        "total_bytes": 14082,
+        "reference_resolution": {
+          "status": "RESOLVED",
+          "resolved_references": 33,
+          "record_count": 12
+        }
+      }
+    },
+    "witness_evidence_bundle": [
+      {
+        "stable_operation_identity": "[\"OperationKey\",\"agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id\",\"{\\\"connection_id\\\":\\\"ipc-sample-connection\\\",\\\"correlation_kind\\\":\\\"item_id\\\",\\\"correlation_value\\\":\\\"ipc-sample-operation-0\\\",\\\"native_thread_id\\\":\\\"ipc-sample-thread\\\",\\\"session_id\\\":\\\"ipc-sample-session\\\",\\\"turn_id\\\":\\\"ipc-sample-turn\\\"}\"]",
+        "operation_key": {
+          "type": "OperationKey",
+          "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+          "known": true,
+          "value": "{\"connection_id\":\"ipc-sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"ipc-sample-operation-0\",\"native_thread_id\":\"ipc-sample-thread\",\"session_id\":\"ipc-sample-session\",\"turn_id\":\"ipc-sample-turn\"}"
+        },
+        "session_id": "ipc-sample-session",
+        "source_type": "agenzer.synthetic_fixture",
+        "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+        "source_contract_version": "1.0.0",
+        "collector_epoch": "epoch-1",
+        "turn_id": "ipc-sample-turn",
+        "event_reference": "ipc-sample-event-0",
+        "fact_reference": "ipc-sample-fact-0",
+        "evidence_digest": "c4a02b96ffc199f8069a97a6c8486c94a4d35f5293caf26a7d0e8bbae608073d",
+        "evidence": {
+          "event_id": "ipc-sample-event-0",
+          "fact_id": "ipc-sample-fact-0",
+          "operation_identity": {
+            "id": "ipc-sample-operation-0",
+            "kind": "item_id"
+          },
+          "operation_key": {
+            "type": "OperationKey",
+            "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+            "known": true,
+            "value": "{\"connection_id\":\"ipc-sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"ipc-sample-operation-0\",\"native_thread_id\":\"ipc-sample-thread\",\"session_id\":\"ipc-sample-session\",\"turn_id\":\"ipc-sample-turn\"}"
+          },
+          "predicate_id": "ToolStarted@1.0.0",
+          "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+          "source_contract_version": "1.0.0",
+          "source_type": "agenzer.synthetic_fixture",
+          "collector_epoch": "epoch-1",
+          "session_id": "ipc-sample-session",
+          "connection_id": "ipc-sample-connection",
+          "native_thread_id": "ipc-sample-thread",
+          "turn_id": "ipc-sample-turn",
+          "evidence_role": "counted-operation",
+          "derivation_rule_id": "P15-TOOL-START-REPORTED",
+          "derivation_rule_version": "1.0.0",
+          "event_type": "TOOL_STARTED",
+          "collection_sequence_number": 1,
+          "observation_status": "MOCK",
+          "capture_coverage": {
+            "state": "COMPLETE",
+            "capture_mode": "metadata",
+            "redacted": false,
+            "truncated": false,
+            "gap": false
+          },
+          "trust_status": "SYNTHETIC_ASSUMED",
+          "evidence_integrity_status": "VERIFIED"
+        },
+        "trust_requirements": {
+          "trust_domain": "SYNTHETIC_TEST_ONLY",
+          "required_trust_status": "SYNTHETIC_ASSUMED",
+          "required_integrity_status": "VERIFIED",
+          "source_authenticity": "UNVERIFIED"
+        },
+        "provenance": {
+          "predicate_id": "ToolStarted@1.0.0",
+          "derivation_rule_id": "P15-TOOL-START-REPORTED",
+          "derivation_rule_version": "1.0.0",
+          "event_type": "TOOL_STARTED",
+          "native_order_used": false
+        }
+      },
+      {
+        "stable_operation_identity": "[\"OperationKey\",\"agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id\",\"{\\\"connection_id\\\":\\\"ipc-sample-connection\\\",\\\"correlation_kind\\\":\\\"item_id\\\",\\\"correlation_value\\\":\\\"ipc-sample-operation-1\\\",\\\"native_thread_id\\\":\\\"ipc-sample-thread\\\",\\\"session_id\\\":\\\"ipc-sample-session\\\",\\\"turn_id\\\":\\\"ipc-sample-turn\\\"}\"]",
+        "operation_key": {
+          "type": "OperationKey",
+          "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+          "known": true,
+          "value": "{\"connection_id\":\"ipc-sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"ipc-sample-operation-1\",\"native_thread_id\":\"ipc-sample-thread\",\"session_id\":\"ipc-sample-session\",\"turn_id\":\"ipc-sample-turn\"}"
+        },
+        "session_id": "ipc-sample-session",
+        "source_type": "agenzer.synthetic_fixture",
+        "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+        "source_contract_version": "1.0.0",
+        "collector_epoch": "epoch-1",
+        "turn_id": "ipc-sample-turn",
+        "event_reference": "ipc-sample-event-1",
+        "fact_reference": "ipc-sample-fact-1",
+        "evidence_digest": "ef67c265c3c153ed4a262992a6ccba9dcad002c43acc6488c6f6e90a501ecbff",
+        "evidence": {
+          "event_id": "ipc-sample-event-1",
+          "fact_id": "ipc-sample-fact-1",
+          "operation_identity": {
+            "id": "ipc-sample-operation-1",
+            "kind": "item_id"
+          },
+          "operation_key": {
+            "type": "OperationKey",
+            "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+            "known": true,
+            "value": "{\"connection_id\":\"ipc-sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"ipc-sample-operation-1\",\"native_thread_id\":\"ipc-sample-thread\",\"session_id\":\"ipc-sample-session\",\"turn_id\":\"ipc-sample-turn\"}"
+          },
+          "predicate_id": "ToolStarted@1.0.0",
+          "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+          "source_contract_version": "1.0.0",
+          "source_type": "agenzer.synthetic_fixture",
+          "collector_epoch": "epoch-1",
+          "session_id": "ipc-sample-session",
+          "connection_id": "ipc-sample-connection",
+          "native_thread_id": "ipc-sample-thread",
+          "turn_id": "ipc-sample-turn",
+          "evidence_role": "counted-operation",
+          "derivation_rule_id": "P15-TOOL-START-REPORTED",
+          "derivation_rule_version": "1.0.0",
+          "event_type": "TOOL_STARTED",
+          "collection_sequence_number": 2,
+          "observation_status": "MOCK",
+          "capture_coverage": {
+            "state": "COMPLETE",
+            "capture_mode": "metadata",
+            "redacted": false,
+            "truncated": false,
+            "gap": false
+          },
+          "trust_status": "SYNTHETIC_ASSUMED",
+          "evidence_integrity_status": "VERIFIED"
+        },
+        "trust_requirements": {
+          "trust_domain": "SYNTHETIC_TEST_ONLY",
+          "required_trust_status": "SYNTHETIC_ASSUMED",
+          "required_integrity_status": "VERIFIED",
+          "source_authenticity": "UNVERIFIED"
+        },
+        "provenance": {
+          "predicate_id": "ToolStarted@1.0.0",
+          "derivation_rule_id": "P15-TOOL-START-REPORTED",
+          "derivation_rule_version": "1.0.0",
+          "event_type": "TOOL_STARTED",
+          "native_order_used": false
+        }
+      },
+      {
+        "stable_operation_identity": "[\"OperationKey\",\"agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id\",\"{\\\"connection_id\\\":\\\"ipc-sample-connection\\\",\\\"correlation_kind\\\":\\\"item_id\\\",\\\"correlation_value\\\":\\\"ipc-sample-operation-2\\\",\\\"native_thread_id\\\":\\\"ipc-sample-thread\\\",\\\"session_id\\\":\\\"ipc-sample-session\\\",\\\"turn_id\\\":\\\"ipc-sample-turn\\\"}\"]",
+        "operation_key": {
+          "type": "OperationKey",
+          "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+          "known": true,
+          "value": "{\"connection_id\":\"ipc-sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"ipc-sample-operation-2\",\"native_thread_id\":\"ipc-sample-thread\",\"session_id\":\"ipc-sample-session\",\"turn_id\":\"ipc-sample-turn\"}"
+        },
+        "session_id": "ipc-sample-session",
+        "source_type": "agenzer.synthetic_fixture",
+        "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+        "source_contract_version": "1.0.0",
+        "collector_epoch": "epoch-1",
+        "turn_id": "ipc-sample-turn",
+        "event_reference": "ipc-sample-event-2",
+        "fact_reference": "ipc-sample-fact-2",
+        "evidence_digest": "8e36271d1b0d80b7ea0211bfdb2bd46b6d7588f697491c65662ff2dd85314988",
+        "evidence": {
+          "event_id": "ipc-sample-event-2",
+          "fact_id": "ipc-sample-fact-2",
+          "operation_identity": {
+            "id": "ipc-sample-operation-2",
+            "kind": "item_id"
+          },
+          "operation_key": {
+            "type": "OperationKey",
+            "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+            "known": true,
+            "value": "{\"connection_id\":\"ipc-sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"ipc-sample-operation-2\",\"native_thread_id\":\"ipc-sample-thread\",\"session_id\":\"ipc-sample-session\",\"turn_id\":\"ipc-sample-turn\"}"
+          },
+          "predicate_id": "ToolStarted@1.0.0",
+          "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+          "source_contract_version": "1.0.0",
+          "source_type": "agenzer.synthetic_fixture",
+          "collector_epoch": "epoch-1",
+          "session_id": "ipc-sample-session",
+          "connection_id": "ipc-sample-connection",
+          "native_thread_id": "ipc-sample-thread",
+          "turn_id": "ipc-sample-turn",
+          "evidence_role": "counted-operation",
+          "derivation_rule_id": "P15-TOOL-START-REPORTED",
+          "derivation_rule_version": "1.0.0",
+          "event_type": "TOOL_STARTED",
+          "collection_sequence_number": 3,
+          "observation_status": "MOCK",
+          "capture_coverage": {
+            "state": "COMPLETE",
+            "capture_mode": "metadata",
+            "redacted": false,
+            "truncated": false,
+            "gap": false
+          },
+          "trust_status": "SYNTHETIC_ASSUMED",
+          "evidence_integrity_status": "VERIFIED"
+        },
+        "trust_requirements": {
+          "trust_domain": "SYNTHETIC_TEST_ONLY",
+          "required_trust_status": "SYNTHETIC_ASSUMED",
+          "required_integrity_status": "VERIFIED",
+          "source_authenticity": "UNVERIFIED"
+        },
+        "provenance": {
+          "predicate_id": "ToolStarted@1.0.0",
+          "derivation_rule_id": "P15-TOOL-START-REPORTED",
+          "derivation_rule_version": "1.0.0",
+          "event_type": "TOOL_STARTED",
+          "native_order_used": false
+        }
+      }
+    ],
+    "input_measurements": {
+      "serialized_frame_bytes_received": 6076,
+      "per_frame_limit_bytes": 65536,
+      "total_window_limit_bytes": 4194304,
+      "cumulative_input_bytes": 6076,
+      "accepted_event_count": 8,
+      "received_chunk_count": 3,
+      "received_frame_count": 5,
+      "maximum_frame_buffered_bytes": 1593,
+      "maximum_json_depth": 4,
+      "receiver_readable_buffer_peak_bytes": 0,
+      "rejected_bytes": 0,
+      "state_memory_estimate_bytes": 4232,
+      "observed_evidence_references": 8,
+      "retained_evidence_references": 8,
+      "trace_reference_count": 8,
+      "distinct_operation_state": 8,
+      "witness_candidate_operations": 3,
+      "witness_candidate_state_bytes": 4723,
+      "trace_references_released": false,
+      "retained_trace_reference_bytes": 5736,
+      "final_window_manifest_digest": "d0f1443eb61b96c34d564f31ebb4b1870c0f32b408599cb13a9cde34e637e926",
+      "source_authenticity": "UNVERIFIED"
+    },
+    "resources": {
+      "worker_wall_time_ms": 10.670708,
+      "child_peak_rss_bytes": 53166080,
+      "child_heap_used_bytes": 6423960,
+      "child_external_bytes": 2208798,
+      "child_user_cpu_ms": 79.826,
+      "child_system_cpu_ms": 10.782,
+      "stdin_readable_high_water_mark": 65536,
+      "worker_old_space_mib": 128,
+      "source_contract": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0@1.0.0",
+      "window_id": "phase-2.4-ipc-sample-window"
+    }
+  }
+}

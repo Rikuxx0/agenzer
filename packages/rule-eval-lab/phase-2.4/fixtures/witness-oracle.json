@@ -1,0 +1,27 @@
+{
+  "schema_version": "phase-2.4-witness-oracle.v1",
+  "origin": "manually authored expected witness states from the Phase 2.4 witness contract; expected fields are not generated from implementation output",
+  "review_status": "NOT_REVIEWED",
+  "cases": [
+    { "case_id": "exactly-threshold", "expected_status": "INCOMPLETE", "expected_selected": 0 },
+    { "case_id": "threshold-plus-one", "expected_status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT", "expected_selected": 3 },
+    { "case_id": "threshold-plus-n", "expected_status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT", "expected_selected": 3 },
+    { "case_id": "duplicate-operations", "expected_status": "INCOMPLETE", "expected_selected": 0 },
+    { "case_id": "unknown-identity", "expected_status": "INCOMPLETE", "expected_selected": 0 },
+    { "case_id": "missing-identity", "expected_status": "INCOMPLETE", "expected_selected": 0 },
+    { "case_id": "conflicting-identity", "expected_status": "CONFLICT", "expected_selected": 0 },
+    { "case_id": "untrusted-fact", "expected_status": "INCOMPLETE", "expected_selected": 0 },
+    { "case_id": "cross-session-fact", "expected_status": "INVALID", "expected_selected": 2 },
+    { "case_id": "cross-source-fact", "expected_status": "INVALID", "expected_selected": 2 },
+    { "case_id": "partial-coverage", "expected_status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT", "expected_selected": 2 },
+    { "case_id": "known-gap", "expected_status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT", "expected_selected": 2 },
+    { "case_id": "missing-coverage-seal", "expected_status": "INCOMPLETE", "expected_selected": 0 },
+    { "case_id": "missing-evidence", "expected_status": "INCOMPLETE", "expected_selected": 2 },
+    { "case_id": "invalid-evidence-digest", "expected_status": "INVALID", "expected_selected": 2 },
+    { "case_id": "unsupported-rule", "expected_status": "UNSUPPORTED", "expected_selected": 2 },
+    { "case_id": "resource-limit", "expected_status": "LIMIT_REACHED", "expected_selected": 0 },
+    { "case_id": "deterministic-reselection", "expected_status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT", "expected_selected": 2 },
+    { "case_id": "different-chunk-boundaries", "expected_status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT", "expected_selected": 2 },
+    { "case_id": "worker-crash-cancellation", "expected_status": "INCOMPLETE", "expected_selected": 0 }
+  ]
+}

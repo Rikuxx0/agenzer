@@ -1,5 +1,6 @@
 'use strict';
 const { buildTraceModel, operationIdentity } = require('./trace');
+const { classifyTurnOutcome } = require('./turn-outcome');
 
 function reconstructObservableState(inputEvents, cursor = Infinity) {
   const model = buildTraceModel(inputEvents); const max = Number.isFinite(cursor) ? Math.max(-1, Math.floor(cursor)) : model.events.length - 1;
@@ -8,7 +9,15 @@ function reconstructObservableState(inputEvents, cursor = Infinity) {
   for (const event of events) {
     if (event.correlation?.turn_id) currentTurnId = event.correlation.turn_id;
     if (event.event_type === 'TURN_STARTED') currentTurnStatus = 'OBSERVED_STARTED';
-    if (event.event_type === 'TURN_COMPLETED' || event.event_type === 'TURN_FAILED') currentTurnStatus = 'OBSERVED_ENDED';
+    if (event.source?.type === 'codex_app_server') {
+      const outcome = classifyTurnOutcome(event);
+      if (outcome.terminal_observed) currentTurnStatus = ({
+        CONFIRMED_SUCCESS: 'OBSERVED_COMPLETED', CONFIRMED_FAILURE: 'OBSERVED_FAILED',
+        CONFIRMED_INTERRUPTION: 'OBSERVED_INTERRUPTED', UNKNOWN_TERMINAL: 'OBSERVED_TERMINAL_UNKNOWN',
+        CONFLICT: 'OBSERVED_TERMINAL_CONFLICT', PROTOCOL_ERROR: 'OBSERVED_PROTOCOL_ERROR', UNSUPPORTED_VERSION: 'OBSERVED_PROTOCOL_ERROR'
+      })[outcome.outcome] || currentTurnStatus;
+    } else if (event.event_type === 'TURN_COMPLETED') currentTurnStatus = 'OBSERVED_COMPLETED';
+    else if (event.event_type === 'TURN_FAILED') currentTurnStatus = 'OBSERVED_FAILED';
     if (event.event_type === 'SESSION_STARTED') sessionState = 'OBSERVED_STARTED';
     if (event.event_type === 'SESSION_FAILED' || event.event_type === 'AGENT_PROCESS_EXITED') sessionState = 'OBSERVED_ENDED';
     if (event.event_type === 'NATIVE_SESSION_STARTED') nativeSessionState = 'OBSERVED_STARTED';

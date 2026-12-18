@@ -1,0 +1,182 @@
+{
+  "schema_version": "phase-1.8-performance-benchmark.v1",
+  "registry_version": "source-contract-registry.v2",
+  "protocol": {
+    "samples_per_size": 5,
+    "warmup_per_child": 1,
+    "input": "synthetic MOCK Exec JSON benchmark fixture; no store, app server, API, or network access",
+    "model_b_replay": "trust-aware Phase 1.6 replay with Phase 1.8 registry selection"
+  },
+  "environment": {
+    "node": "v26.13.1",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu_count": 10
+  },
+  "cases": [
+    {
+      "event_count": 100,
+      "sample_count": 5,
+      "stage_timings_ms": {
+        "event_validation": {
+          "median": 0.4763,
+          "p95": 0.653
+        },
+        "event_type_mapping": {
+          "median": 0.0094,
+          "p95": 0.012
+        },
+        "source_contract_resolution": {
+          "median": 0.0315,
+          "p95": 0.0432
+        },
+        "fact_extraction": {
+          "median": 1.4971,
+          "p95": 1.9213
+        },
+        "trust_assessment": {
+          "median": 1.3972,
+          "p95": 1.5047
+        },
+        "integrity_verification": {
+          "median": 1.1843,
+          "p95": 1.2321
+        },
+        "model_b_evaluation": {
+          "median": 1.5749,
+          "p95": 2.066
+        },
+        "result_projection": {
+          "median": 0.1757,
+          "p95": 0.2016
+        },
+        "total_end_to_end": {
+          "median": 7.0583,
+          "p95": 8.0544
+        }
+      },
+      "median_peak_rss_bytes": 80248832,
+      "median_heap_used_bytes": 14830536,
+      "unknown_rate": 0,
+      "unsupported_rate": 0,
+      "limit_reached_rate": 0,
+      "integrity_statuses": [
+        "VERIFIED"
+      ],
+      "coverage_statuses": [
+        "SYNTHETIC_ASSUMED"
+      ]
+    },
+    {
+      "event_count": 1000,
+      "sample_count": 5,
+      "stage_timings_ms": {
+        "event_validation": {
+          "median": 3.1653,
+          "p95": 4.6015
+        },
+        "event_type_mapping": {
+          "median": 0.0664,
+          "p95": 0.3633
+        },
+        "source_contract_resolution": {
+          "median": 0.2901,
+          "p95": 0.3565
+        },
+        "fact_extraction": {
+          "median": 15.0493,
+          "p95": 15.8649
+        },
+        "trust_assessment": {
+          "median": 16.9289,
+          "p95": 19.5755
+        },
+        "integrity_verification": {
+          "median": 14.8173,
+          "p95": 16.9993
+        },
+        "model_b_evaluation": {
+          "median": 14.9736,
+          "p95": 18.9105
+        },
+        "result_projection": {
+          "median": 1.797,
+          "p95": 2.0535
+        },
+        "total_end_to_end": {
+          "median": 72.2505,
+          "p95": 79.1188
+        }
+      },
+      "median_peak_rss_bytes": 162578432,
+      "median_heap_used_bytes": 38558840,
+      "unknown_rate": 1,
+      "unsupported_rate": 0,
+      "limit_reached_rate": 1,
+      "integrity_statuses": [
+        "VERIFIED"
+      ],
+      "coverage_statuses": [
+        "SYNTHETIC_ASSUMED"
+      ]
+    },
+    {
+      "event_count": 10000,
+      "sample_count": 5,
+      "stage_timings_ms": {
+        "event_validation": {
+          "median": 31.3532,
+          "p95": 35.8612
+        },
+        "event_type_mapping": {
+          "median": 0.1614,
+          "p95": 0.2956
+        },
+        "source_contract_resolution": {
+          "median": 2.6909,
+          "p95": 3.1845
+        },
+        "fact_extraction": {
+          "median": 157.1668,
+          "p95": 181.9348
+        },
+        "trust_assessment": {
+          "median": 410.1086,
+          "p95": 602.9457
+        },
+        "integrity_verification": {
+          "median": 544.6484,
+          "p95": 910.563
+        },
+        "model_b_evaluation": {
+          "median": 183.5095,
+          "p95": 222.7104
+        },
+        "result_projection": {
+          "median": 22.6291,
+          "p95": 25.8698
+        },
+        "total_end_to_end": {
+          "median": 1404.056,
+          "p95": 1603.6042
+        }
+      },
+      "median_peak_rss_bytes": 451559424,
+      "median_heap_used_bytes": 110773568,
+      "unknown_rate": 1,
+      "unsupported_rate": 0,
+      "limit_reached_rate": 1,
+      "integrity_statuses": [
+        "VERIFIED"
+      ],
+      "coverage_statuses": [
+        "SYNTHETIC_ASSUMED"
+      ]
+    }
+  ],
+  "caveats": [
+    "Peak RSS is child-process maximum high-water mark; heap is sampled after a replay.",
+    "This benchmark exercises the enlarged registry with historical adapter 0.1.0 Exec JSON events; the new App Server 0.2.0 event is separately covered by offline conformance tests.",
+    "Trust assessment, integrity verification, Model B evaluation, and projection are included in end-to-end replay; stage timings are instrumentation outputs and should not be summed because some are nested."
+  ]
+}

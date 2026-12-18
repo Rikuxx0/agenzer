@@ -1,0 +1,66 @@
+{
+  "fixture_schema_version": "phase-2.4-ipc-test-fixtures.v1",
+  "status": "SYNTHETIC_ONLY",
+  "cases": [
+    {
+      "case_id": "valid-frame-stream",
+      "exercise": "real child stdin/stdout",
+      "expected": "COMPLETE"
+    },
+    {
+      "case_id": "frame-limit-minus-one-exact-plus-one",
+      "exercise": "single serialized frame cap, exact 64 KiB accepted, plus one rejected",
+      "expected": "PASS"
+    },
+    {
+      "case_id": "window-input-exact-plus-one",
+      "exercise": "4 MiB aggregate bytes includes header/end and line separators",
+      "expected": "PASS"
+    },
+    {
+      "case_id": "event-and-chunk-caps",
+      "exercise": "10,000 fact rows and 256 total chunks",
+      "expected": "PASS"
+    },
+    {
+      "case_id": "depth-32-and-33",
+      "exercise": "structural JSON nesting cap",
+      "expected": "PASS"
+    },
+    {
+      "case_id": "digest-order-duplicate-missing-end",
+      "exercise": "receiver protocol validation",
+      "expected": "REJECT_OR_INCOMPLETE"
+    },
+    {
+      "case_id": "backpressure-slow-consumer",
+      "exercise": "write/drain telemetry and worker readable buffering",
+      "expected": "PASS"
+    },
+    {
+      "case_id": "slow-producer",
+      "exercise": "one frame written at a time with bounded delay",
+      "expected": "PASS"
+    },
+    {
+      "case_id": "supervisor-abort",
+      "exercise": "child termination and cleanup",
+      "expected": "ABORTED"
+    },
+    {
+      "case_id": "worker-crash",
+      "exercise": "unexpected child termination",
+      "expected": "CRASHED"
+    },
+    {
+      "case_id": "wall-time-limit",
+      "exercise": "worker deadline capped at 2 seconds",
+      "expected": "TIMEOUT"
+    },
+    {
+      "case_id": "output-limit",
+      "exercise": "one MiB result ceiling and summary fallback",
+      "expected": "LIMIT_REACHED"
+    }
+  ]
+}

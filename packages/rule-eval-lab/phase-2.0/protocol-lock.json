@@ -1,0 +1,76 @@
+{
+  "schema_version": "phase-2.0-protocol-lock.v1",
+  "protocol": "Codex App Server protocol v2 generated JSON Schema",
+  "generation": {
+    "command": "<exact installed codex binary> app-server generate-json-schema --out <empty output directory>",
+    "runtime_server_started": false,
+    "network_used": false,
+    "schema_tree_definition": "SHA-256 over sorted relative path, NUL, SHA-256(file bytes), LF records",
+    "schema_file_count": 333,
+    "schema_tree_bytes": 4150961
+  },
+  "binary_versions": [
+    {
+      "version": "0.177.3",
+      "target": "aarch64-apple-darwin",
+      "package_path": "/Users/rikuxx/.codex/packages/app-server-daemon/releases/0.177.3-aarch64-apple-darwin",
+      "binary_path": "/Users/rikuxx/.codex/packages/app-server-daemon/releases/0.177.3-aarch64-apple-darwin/bin/codex",
+      "binary_sha256": "cc8389183181e651fcab5c92413918be51dfaf8fda5b03fb610dd52546fff377",
+      "package_metadata_version_match": true,
+      "schema_tree_sha256": "7d548facf0f8d2b5b8412d0d149c9db22fe16812f67caa40ed7cf21cc3506884",
+      "component_sha256": {
+        "v2/TurnCompletedNotification.json": "4fb11a6567beeb654097eb39d76a96e9efd087a35d5aef75d9ed9508f8957718",
+        "v2/TurnStartedNotification.json": "267e8b91cc6ec00c17dfc79c9c832fe4a88a763b1f5672b5f73485df41521bbf"
+      },
+      "compatibility_status": "PINNED_AND_VERIFIED"
+    },
+    {
+      "version": "0.177.4",
+      "target": "aarch64-apple-darwin",
+      "package_path": "/Users/rikuxx/.codex/packages/app-server-daemon/releases/0.177.4-aarch64-apple-darwin",
+      "binary_path": "/Users/rikuxx/.codex/packages/app-server-daemon/releases/0.177.4-aarch64-apple-darwin/bin/codex",
+      "binary_sha256": "6d04966587a2a8e4673cb93d1e2ea42c750b272b30abfa03c69e70a32012dd53",
+      "package_metadata_version_match": true,
+      "schema_tree_sha256": "7d548facf0f8d2b5b8412d0d149c9db22fe16812f67caa40ed7cf21cc3506884",
+      "component_sha256": {
+        "v2/TurnCompletedNotification.json": "4fb11a6567beeb654097eb39d76a96e9efd087a35d5aef75d9ed9508f8957718",
+        "v2/TurnStartedNotification.json": "267e8b91cc6ec00c17dfc79c9c832fe4a88a763b1f5672b5f73485df41521bbf"
+      },
+      "compatibility_status": "PINNED_AND_VERIFIED"
+    }
+  ],
+  "protocol_facts": {
+    "protocol_version": "v2",
+    "turn_completed_required": ["threadId", "turn.id", "turn.items", "turn.status"],
+    "turn_started_required": ["threadId", "turn.id", "turn.items", "turn.status"],
+    "turn_status_enum": ["completed", "interrupted", "failed", "inProgress"],
+    "turn_timestamp_fields": {
+      "startedAt": "Unix seconds; nullable integer",
+      "completedAt": "Unix seconds; nullable integer"
+    },
+    "schema_nullability": {
+      "threadId": "non-null string",
+      "turn.id": "non-null string",
+      "turn.items": "array",
+      "turn.status": "enum string",
+      "turn.startedAt": "nullable integer",
+      "turn.completedAt": "nullable integer"
+    }
+  },
+  "support_boundary": {
+    "supported_binary_versions": ["0.177.3", "0.177.4"],
+    "supported_range": "Only the two exact binaries above; no intervening or future version is implied.",
+    "build_commit_information": "NOT_EXPOSED_BY_PACKAGE_METADATA",
+    "runtime_handshake": "NOT_EXECUTED",
+    "real_runtime_conformance": "NOT_CLAIMED",
+    "native_sequence_continuity": "NOT_PROVIDED_BY_THE_PINNED_TURN_NOTIFICATIONS"
+  },
+  "normalization": {
+    "adapter_version": "0.3.0",
+    "source_contract_registry": "source-contract-registry.v4",
+    "source_contract_registry_sha256": "bc94c61a212fec9a9ec9c14681871f7d0d676df9b1564dd4c0d7f676e34fbcd9",
+    "source_contract_id": "codex_app_server/common-event-0.2.0/adapter-0.3.0/contract-1.0.0",
+    "common_event_schema": "0.2.0",
+    "interpretation_contract": "turn-outcome.v1"
+  }
+}

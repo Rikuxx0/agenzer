@@ -1,0 +1,520 @@
+{
+  "comparison": [
+    {
+      "size": 100,
+      "samples": 5,
+      "canonical_truth_values": [
+        "TRUE"
+      ],
+      "canonical_statuses": [
+        "PARTIAL"
+      ],
+      "incremental_truth_values": [
+        "TRUE"
+      ],
+      "incremental_statuses": [
+        "PARTIAL"
+      ],
+      "witness_statuses": [
+        "VERIFIED_WITHIN_SYNTHETIC_CONTRACT"
+      ],
+      "canonical_model_b_time_ms": {
+        "samples": 5,
+        "median": 6.5574,
+        "p95": 6.6452,
+        "min": 6.4846,
+        "max": 6.6452
+      },
+      "incremental_time_ms": {
+        "samples": 5,
+        "median": 2.2495,
+        "p95": 2.2787,
+        "min": 2.1613,
+        "max": 2.2787
+      },
+      "phase_2_4_incremental_with_witness_time_ms": {
+        "samples": 5,
+        "median": 1.4049,
+        "p95": 1.4291,
+        "min": 1.388,
+        "max": 1.4291
+      },
+      "witness_construction_time_ms": {
+        "samples": 5,
+        "median": 0.3434,
+        "p95": 0.4482,
+        "min": 0.341,
+        "max": 0.4482
+      },
+      "witness_verification_time_ms": {
+        "samples": 5,
+        "median": 0.4298,
+        "p95": 0.4587,
+        "min": 0.3126,
+        "max": 0.4587
+      },
+      "witness_build_verify_time_ms": {
+        "samples": 5,
+        "median": 0.8122,
+        "p95": 0.8362,
+        "min": 0.7941,
+        "max": 0.8362
+      },
+      "real_ipc_time_ms": {
+        "samples": 5,
+        "median": 92.2087,
+        "p95": 93.9799,
+        "min": 91.2079,
+        "max": 93.9799
+      },
+      "witness_bytes": {
+        "samples": 5,
+        "median": 10777,
+        "p95": 10777,
+        "min": 10777,
+        "max": 10777
+      },
+      "diagnostic_trace_bytes": {
+        "samples": 5,
+        "median": 76614,
+        "p95": 76614,
+        "min": 76614,
+        "max": 76614
+      },
+      "actual_ipc_input_bytes": {
+        "samples": 5,
+        "median": 41321,
+        "p95": 41321,
+        "min": 41321,
+        "max": 41321
+      },
+      "max_frame_bytes": {
+        "samples": 5,
+        "median": 39484,
+        "p95": 39484,
+        "min": 39484,
+        "max": 39484
+      },
+      "output_bytes": {
+        "samples": 5,
+        "median": 37671,
+        "p95": 37672,
+        "min": 37669,
+        "max": 37672
+      },
+      "delivery_bytes": {
+        "samples": 5,
+        "median": 15309,
+        "p95": 15309,
+        "min": 15309,
+        "max": 15309
+      },
+      "delivery_pages": {
+        "samples": 5,
+        "median": 1,
+        "p95": 1,
+        "min": 1,
+        "max": 1
+      },
+      "parent_peak_rss_bytes": {
+        "samples": 5,
+        "median": 65536000,
+        "p95": 65781760,
+        "min": 65470464,
+        "max": 65781760
+      },
+      "child_peak_rss_bytes": {
+        "samples": 5,
+        "median": 56868864,
+        "p95": 56934400,
+        "min": 56836096,
+        "max": 56934400
+      },
+      "child_heap_bytes": {
+        "samples": 5,
+        "median": 6145872,
+        "p95": 6171776,
+        "min": 6145792,
+        "max": 6171776
+      },
+      "parent_writable_buffer_bytes": {
+        "samples": 5,
+        "median": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "parent_drain_wait_count": {
+        "samples": 5,
+        "median": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "max_in_flight_frames": {
+        "samples": 5,
+        "median": 1,
+        "p95": 1,
+        "min": 1,
+        "max": 1
+      },
+      "accepted_events": {
+        "samples": 5,
+        "median": 100,
+        "p95": 100,
+        "min": 100,
+        "max": 100
+      },
+      "canonical_limit_reached_rate": 0,
+      "incremental_limit_reached_rate": 0,
+      "witness_limit_reached_rate": 0,
+      "worker_limit_reached_rate": 0,
+      "incomplete_runs": 0
+    },
+    {
+      "size": 1000,
+      "samples": 5,
+      "canonical_truth_values": [
+        "TRUE"
+      ],
+      "canonical_statuses": [
+        "PARTIAL"
+      ],
+      "incremental_truth_values": [
+        "UNKNOWN"
+      ],
+      "incremental_statuses": [
+        "LIMIT_REACHED"
+      ],
+      "witness_statuses": [
+        "VERIFIED_WITHIN_SYNTHETIC_CONTRACT"
+      ],
+      "canonical_model_b_time_ms": {
+        "samples": 5,
+        "median": 34.8113,
+        "p95": 35.0984,
+        "min": 34.7752,
+        "max": 35.0984
+      },
+      "incremental_time_ms": {
+        "samples": 5,
+        "median": 13.747,
+        "p95": 13.8357,
+        "min": 13.728,
+        "max": 13.8357
+      },
+      "phase_2_4_incremental_with_witness_time_ms": {
+        "samples": 5,
+        "median": 10.0131,
+        "p95": 10.1098,
+        "min": 9.9436,
+        "max": 10.1098
+      },
+      "witness_construction_time_ms": {
+        "samples": 5,
+        "median": 0.3536,
+        "p95": 0.3794,
+        "min": 0.3473,
+        "max": 0.3794
+      },
+      "witness_verification_time_ms": {
+        "samples": 5,
+        "median": 0.3256,
+        "p95": 0.3384,
+        "min": 0.3095,
+        "max": 0.3384
+      },
+      "witness_build_verify_time_ms": {
+        "samples": 5,
+        "median": 0.7362,
+        "p95": 0.7566,
+        "min": 0.701,
+        "max": 0.7566
+      },
+      "real_ipc_time_ms": {
+        "samples": 5,
+        "median": 107.923,
+        "p95": 110.0121,
+        "min": 107.5547,
+        "max": 110.0121
+      },
+      "witness_bytes": {
+        "samples": 5,
+        "median": 10780,
+        "p95": 10780,
+        "min": 10780,
+        "max": 10780
+      },
+      "diagnostic_trace_bytes": {
+        "samples": 5,
+        "median": 761517,
+        "p95": 761517,
+        "min": 761517,
+        "max": 761517
+      },
+      "actual_ipc_input_bytes": {
+        "samples": 5,
+        "median": 397912,
+        "p95": 397912,
+        "min": 397912,
+        "max": 397912
+      },
+      "max_frame_bytes": {
+        "samples": 5,
+        "median": 50625,
+        "p95": 50625,
+        "min": 50625,
+        "max": 50625
+      },
+      "output_bytes": {
+        "samples": 5,
+        "median": 37692,
+        "p95": 37693,
+        "min": 37690,
+        "max": 37693
+      },
+      "delivery_bytes": {
+        "samples": 5,
+        "median": 15317,
+        "p95": 15317,
+        "min": 15317,
+        "max": 15317
+      },
+      "delivery_pages": {
+        "samples": 5,
+        "median": 1,
+        "p95": 1,
+        "min": 1,
+        "max": 1
+      },
+      "parent_peak_rss_bytes": {
+        "samples": 5,
+        "median": 115671040,
+        "p95": 115785728,
+        "min": 115343360,
+        "max": 115785728
+      },
+      "child_peak_rss_bytes": {
+        "samples": 5,
+        "median": 65191936,
+        "p95": 65224704,
+        "min": 65126400,
+        "max": 65224704
+      },
+      "child_heap_bytes": {
+        "samples": 5,
+        "median": 9976088,
+        "p95": 10073656,
+        "min": 8135840,
+        "max": 10073656
+      },
+      "parent_writable_buffer_bytes": {
+        "samples": 5,
+        "median": 101248,
+        "p95": 101248,
+        "min": 101248,
+        "max": 101248
+      },
+      "parent_drain_wait_count": {
+        "samples": 5,
+        "median": 3,
+        "p95": 3,
+        "min": 3,
+        "max": 3
+      },
+      "max_in_flight_frames": {
+        "samples": 5,
+        "median": 1,
+        "p95": 1,
+        "min": 1,
+        "max": 1
+      },
+      "accepted_events": {
+        "samples": 5,
+        "median": 1000,
+        "p95": 1000,
+        "min": 1000,
+        "max": 1000
+      },
+      "canonical_limit_reached_rate": 0,
+      "incremental_limit_reached_rate": 1,
+      "witness_limit_reached_rate": 0,
+      "worker_limit_reached_rate": 0,
+      "incomplete_runs": 0
+    },
+    {
+      "size": 10000,
+      "samples": 5,
+      "canonical_truth_values": [
+        "TRUE"
+      ],
+      "canonical_statuses": [
+        "PARTIAL"
+      ],
+      "incremental_truth_values": [
+        "UNKNOWN"
+      ],
+      "incremental_statuses": [
+        "LIMIT_REACHED"
+      ],
+      "witness_statuses": [
+        "VERIFIED_WITHIN_SYNTHETIC_CONTRACT"
+      ],
+      "canonical_model_b_time_ms": {
+        "samples": 5,
+        "median": 311.0316,
+        "p95": 317.7701,
+        "min": 309.6193,
+        "max": 317.7701
+      },
+      "incremental_time_ms": {
+        "samples": 5,
+        "median": 124.9028,
+        "p95": 126.0143,
+        "min": 122.3832,
+        "max": 126.0143
+      },
+      "phase_2_4_incremental_with_witness_time_ms": {
+        "samples": 5,
+        "median": 92.8446,
+        "p95": 94.5843,
+        "min": 91.4051,
+        "max": 94.5843
+      },
+      "witness_construction_time_ms": {
+        "samples": 5,
+        "median": 0.382,
+        "p95": 0.3958,
+        "min": 0.3626,
+        "max": 0.3958
+      },
+      "witness_verification_time_ms": {
+        "samples": 5,
+        "median": 0.344,
+        "p95": 0.3499,
+        "min": 0.3426,
+        "max": 0.3499
+      },
+      "witness_build_verify_time_ms": {
+        "samples": 5,
+        "median": 0.785,
+        "p95": 0.807,
+        "min": 0.7641,
+        "max": 0.807
+      },
+      "real_ipc_time_ms": {
+        "samples": 5,
+        "median": 219.8438,
+        "p95": 222.525,
+        "min": 218.4939,
+        "max": 222.525
+      },
+      "witness_bytes": {
+        "samples": 5,
+        "median": 10783,
+        "p95": 10783,
+        "min": 10783,
+        "max": 10783
+      },
+      "diagnostic_trace_bytes": {
+        "samples": 5,
+        "median": 7628520,
+        "p95": 7628520,
+        "min": 7628520,
+        "max": 7628520
+      },
+      "actual_ipc_input_bytes": {
+        "samples": 5,
+        "median": 3982565,
+        "p95": 3982565,
+        "min": 3982565,
+        "max": 3982565
+      },
+      "max_frame_bytes": {
+        "samples": 5,
+        "median": 50893,
+        "p95": 50893,
+        "min": 50893,
+        "max": 50893
+      },
+      "output_bytes": {
+        "samples": 5,
+        "median": 37717,
+        "p95": 37717,
+        "min": 37717,
+        "max": 37717
+      },
+      "delivery_bytes": {
+        "samples": 5,
+        "median": 15325,
+        "p95": 15325,
+        "min": 15325,
+        "max": 15325
+      },
+      "delivery_pages": {
+        "samples": 5,
+        "median": 1,
+        "p95": 1,
+        "min": 1,
+        "max": 1
+      },
+      "parent_peak_rss_bytes": {
+        "samples": 5,
+        "median": 376881152,
+        "p95": 377323520,
+        "min": 376291328,
+        "max": 377323520
+      },
+      "child_peak_rss_bytes": {
+        "samples": 5,
+        "median": 124420096,
+        "p95": 125288448,
+        "min": 124125184,
+        "max": 125288448
+      },
+      "child_heap_bytes": {
+        "samples": 5,
+        "median": 29089672,
+        "p95": 29103832,
+        "min": 29054512,
+        "max": 29103832
+      },
+      "parent_writable_buffer_bytes": {
+        "samples": 5,
+        "median": 101774,
+        "p95": 101774,
+        "min": 101774,
+        "max": 101774
+      },
+      "parent_drain_wait_count": {
+        "samples": 5,
+        "median": 34,
+        "p95": 34,
+        "min": 34,
+        "max": 34
+      },
+      "max_in_flight_frames": {
+        "samples": 5,
+        "median": 1,
+        "p95": 1,
+        "min": 1,
+        "max": 1
+      },
+      "accepted_events": {
+        "samples": 5,
+        "median": 10000,
+        "p95": 10000,
+        "min": 10000,
+        "max": 10000
+      },
+      "canonical_limit_reached_rate": 0,
+      "incremental_limit_reached_rate": 1,
+      "witness_limit_reached_rate": 0,
+      "worker_limit_reached_rate": 0,
+      "incomplete_runs": 0
+    }
+  ],
+  "same_rule_threshold": 2,
+  "sample_count": 15,
+  "benchmark_version": "phase-2.4-benchmark.v1"
+}

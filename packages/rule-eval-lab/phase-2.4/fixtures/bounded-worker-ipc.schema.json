@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agenzer.invalid/research/bounded-worker-ipc.v1.schema.json",
+  "title": "Phase 2.4 stdin/stdout worker IPC",
+  "description": "The input side reuses bounded-window-input.v1 frames over one newline-delimited stdin stream. stdout carries one bounded bounded-worker-result.v1 JSON record; stderr is diagnostics only.",
+  "oneOf": [
+    { "$ref": "https://agenzer.invalid/research/bounded-window-input.v1.schema.json" },
+    {
+      "type": "object",
+      "required": ["protocol_version", "process_status", "canonical_model_b", "witness_extraction", "witness_verification", "input_measurements", "resources"],
+      "properties": {
+        "protocol_version": { "const": "bounded-worker-result.v1" },
+        "process_status": { "enum": ["COMPLETE", "INCOMPLETE", "INVALID", "UNSUPPORTED", "LIMIT_REACHED", "ABORTED", "CRASHED"] },
+        "protocol_error": { "type": ["object", "null"] },
+        "canonical_model_b": { "type": ["object", "null"] },
+        "witness_extraction": { "type": "object" },
+        "witness": { "type": ["object", "null"] },
+        "witness_verification": { "type": "object" },
+        "witness_delivery": { "type": "object" },
+        "witness_evidence_bundle": { "type": "array", "maxItems": 10001 },
+        "input_measurements": { "type": "object" },
+        "resources": { "type": "object" }
+      },
+      "additionalProperties": false
+    }
+  ]
+}

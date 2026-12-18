@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { orderEvents, operationIdentity, buildTraceModel, buildBehaviorGraph, TraceReplay, reconstructObservableState, compareTraces, searchEvents, evaluateWatchpoints } = require('../packages/analysis-core');
+const { MAX_LCS_EVENTS } = require('../packages/analysis-core/diff');
 const { appendSessionEvent, readSession } = require('../apps/monitor/storage');
 const { summarizeSession } = require('../apps/monitor/session-status');
 
@@ -133,7 +134,19 @@ test('diff aligns by event type and tool name while comparing capture, source, s
   const largeDiff = compareTraces(largeTrace, largeTrace);
   assert.equal(largeDiff.status, 'AVAILABLE');
   assert.equal(largeDiff.entries.length, 401);
-  assert.equal(compareTraces(Array(3001).fill(a), [b]).status, 'UNAVAILABLE');
+  assert.equal(compareTraces(Array(MAX_LCS_EVENTS - 1).fill(a), []).status, 'AVAILABLE');
+  assert.equal(compareTraces(Array(MAX_LCS_EVENTS).fill(a), []).status, 'AVAILABLE');
+  const tooLarge = compareTraces(Array(MAX_LCS_EVENTS + 1).fill(a), []);
+  assert.equal(tooLarge.status, 'UNAVAILABLE');
+  assert.equal(tooLarge.max_events_per_trace, MAX_LCS_EVENTS);
+  assert.equal(compareTraces([], []).status, 'AVAILABLE');
+  assert.equal(compareTraces([a], []).status, 'AVAILABLE');
+});
+
+test('diff rejects non-array trace input instead of treating it as an empty trace', () => {
+  const invalid = compareTraces(null, []);
+  assert.equal(invalid.status, 'UNAVAILABLE');
+  assert.equal(invalid.reason, 'TRACE_INPUT_INVALID');
 });
 
 test('search is literal, case-insensitive, and filters only allowlisted dimensions', () => {

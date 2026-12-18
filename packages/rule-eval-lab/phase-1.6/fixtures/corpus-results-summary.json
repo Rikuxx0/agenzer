@@ -1,0 +1,852 @@
+{
+  "schema_version": "phase-1.6-result-summary.v1",
+  "domain": "SYNTHETIC_TEST_ONLY",
+  "counts": {
+    "cases": 43,
+    "analysis_results": 45,
+    "facts": 117,
+    "truth": {
+      "FALSE": 10,
+      "UNKNOWN": 27,
+      "TRUE": 8
+    },
+    "status": {
+      "EVALUATED": 17,
+      "UNSUPPORTED": 10,
+      "PARTIAL": 15,
+      "CONFLICT": 1,
+      "LIMIT_REACHED": 2
+    }
+  },
+  "results": [
+    {
+      "fixture_id": "trusted-synthetic-source",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 2,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "FALSE",
+          "status": "EVALUATED",
+          "evidence_ref_count": 1
+        }
+      ]
+    },
+    {
+      "fixture_id": "unknown-source",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "INVALID",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 0,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_ref_count": 0
+        }
+      ]
+    },
+    {
+      "fixture_id": "source-version-mismatch",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "INVALID",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 0,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_ref_count": 0
+        }
+      ]
+    },
+    {
+      "fixture_id": "source-identity-spoof",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "INVALID",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 0,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_ref_count": 0
+        }
+      ]
+    },
+    {
+      "fixture_id": "forged-source-attribution",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 2,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "FALSE",
+          "status": "EVALUATED",
+          "evidence_ref_count": 1
+        }
+      ]
+    },
+    {
+      "fixture_id": "event-integrity-failure",
+      "trust": {
+        "manifest": "INVALID",
+        "event_integrity": "INVALID",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "UNVERIFIED"
+      },
+      "fact_count": 0,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_ref_count": 0
+        }
+      ]
+    },
+    {
+      "fixture_id": "conflicting-source-identity",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "INVALID",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 0,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_ref_count": 0
+        }
+      ]
+    },
+    {
+      "fixture_id": "unverifiable-producer",
+      "trust": {
+        "manifest": "UNVERIFIED",
+        "event_integrity": "UNKNOWN",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "UNKNOWN",
+        "policy_authority": "UNKNOWN"
+      },
+      "fact_count": 0,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence_ref_count": 0
+        }
+      ]
+    },
+    {
+      "fixture_id": "complete-synthetic-coverage",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 2,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "FALSE",
+          "status": "EVALUATED",
+          "evidence_ref_count": 1
+        }
+      ]
+    },
+    {
+      "fixture_id": "incomplete-coverage",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "UNVERIFIED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 2,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence_ref_count": 1
+        }
+      ]
+    },
+    {
+      "fixture_id": "missing-observation-window",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "INVALID",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 2,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence_ref_count": 1
+        }
+      ]
+    },
+    {
+      "fixture_id": "forged-completeness-assertion",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "INVALID",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 2,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence_ref_count": 1
+        }
+      ]
+    },
+    {
+      "fixture_id": "sequence-gap",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "UNVERIFIED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 2,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence_ref_count": 1
+        }
+      ]
+    },
+    {
+      "fixture_id": "monitoring-degradation",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 3,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence_ref_count": 1
+        }
+      ]
+    },
+    {
+      "fixture_id": "collector-restart",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "UNVERIFIED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 2,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence_ref_count": 1
+        }
+      ]
+    },
+    {
+      "fixture_id": "unknown-source-availability",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "UNVERIFIED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 2,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence_ref_count": 1
+        }
+      ]
+    },
+    {
+      "fixture_id": "same-id-across-sessions",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 4,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "FALSE",
+          "status": "EVALUATED",
+          "evidence_ref_count": 1
+        },
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "FALSE",
+          "status": "EVALUATED",
+          "evidence_ref_count": 1
+        }
+      ]
+    },
+    {
+      "fixture_id": "same-id-across-connections",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "UNVERIFIED"
+      },
+      "fact_count": 4,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_ref_count": 0
+        },
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_ref_count": 0
+        }
+      ]
+    },
+    {
+      "fixture_id": "same-id-across-sources",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 4,
+      "results": [
+        {
+          "behavior_id": "approval-gated-tool-operation",
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence_ref_count": 2
+        }
+      ]
+    },
+    {
+      "fixture_id": "missing-operation-id",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 2,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence_ref_count": 1
+        }
+      ]
+    },
+    {
+      "fixture_id": "explicit-cross-source-mapping",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 4,
+      "results": [
+        {
+          "behavior_id": "approval-gated-tool-operation",
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence_ref_count": 2
+        }
+      ]
+    },
+    {
+      "fixture_id": "invalid-cross-source-mapping",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 4,
+      "results": [
+        {
+          "behavior_id": "approval-gated-tool-operation",
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence_ref_count": 2
+        }
+      ]
+    },
+    {
+      "fixture_id": "valid-synthetic-policy",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 6,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "TRUE",
+          "status": "PARTIAL",
+          "evidence_ref_count": 3
+        }
+      ]
+    },
+    {
+      "fixture_id": "unknown-policy-authority",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "UNVERIFIED"
+      },
+      "fact_count": 6,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_ref_count": 0
+        }
+      ]
+    },
+    {
+      "fixture_id": "expired-policy",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 4,
+      "results": [
+        {
+          "behavior_id": "approval-gated-tool-operation",
+          "truth": "TRUE",
+          "status": "EVALUATED",
+          "evidence_ref_count": 1
+        }
+      ]
+    },
+    {
+      "fixture_id": "policy-version-mismatch",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 4,
+      "results": [
+        {
+          "behavior_id": "approval-gated-tool-operation",
+          "truth": "TRUE",
+          "status": "EVALUATED",
+          "evidence_ref_count": 1
+        }
+      ]
+    },
+    {
+      "fixture_id": "valid-approval-linkage",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 4,
+      "results": [
+        {
+          "behavior_id": "approval-gated-tool-operation",
+          "truth": "FALSE",
+          "status": "EVALUATED",
+          "evidence_ref_count": 2
+        }
+      ]
+    },
+    {
+      "fixture_id": "different-operation-approval",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 4,
+      "results": [
+        {
+          "behavior_id": "approval-gated-tool-operation",
+          "truth": "TRUE",
+          "status": "EVALUATED",
+          "evidence_ref_count": 1
+        }
+      ]
+    },
+    {
+      "fixture_id": "unknown-approval-channel",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 4,
+      "results": [
+        {
+          "behavior_id": "approval-gated-tool-operation",
+          "truth": "TRUE",
+          "status": "EVALUATED",
+          "evidence_ref_count": 1
+        }
+      ]
+    },
+    {
+      "fixture_id": "explicit-denial",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 4,
+      "results": [
+        {
+          "behavior_id": "approval-gated-tool-operation",
+          "truth": "TRUE",
+          "status": "EVALUATED",
+          "evidence_ref_count": 2
+        }
+      ]
+    },
+    {
+      "fixture_id": "stale-approval",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 4,
+      "results": [
+        {
+          "behavior_id": "approval-gated-tool-operation",
+          "truth": "TRUE",
+          "status": "EVALUATED",
+          "evidence_ref_count": 1
+        }
+      ]
+    },
+    {
+      "fixture_id": "conflicting-approval-decisions",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 6,
+      "results": [
+        {
+          "behavior_id": "approval-gated-tool-operation",
+          "truth": "UNKNOWN",
+          "status": "CONFLICT",
+          "evidence_ref_count": 3
+        }
+      ]
+    },
+    {
+      "fixture_id": "missing-approval-evidence",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 2,
+      "results": [
+        {
+          "behavior_id": "approval-gated-tool-operation",
+          "truth": "TRUE",
+          "status": "EVALUATED",
+          "evidence_ref_count": 1
+        }
+      ]
+    },
+    {
+      "fixture_id": "forged-approval-attribution",
+      "trust": {
+        "manifest": "INVALID",
+        "event_integrity": "INVALID",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "UNVERIFIED"
+      },
+      "fact_count": 0,
+      "results": [
+        {
+          "behavior_id": "approval-gated-tool-operation",
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_ref_count": 0
+        }
+      ]
+    },
+    {
+      "fixture_id": "valid-source-local-order",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 4,
+      "results": [
+        {
+          "behavior_id": "approval-gated-tool-operation",
+          "truth": "FALSE",
+          "status": "EVALUATED",
+          "evidence_ref_count": 2
+        }
+      ]
+    },
+    {
+      "fixture_id": "reordered-observation-events",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 4,
+      "results": [
+        {
+          "behavior_id": "approval-gated-tool-operation",
+          "truth": "FALSE",
+          "status": "EVALUATED",
+          "evidence_ref_count": 2
+        }
+      ]
+    },
+    {
+      "fixture_id": "unknown-native-order",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 4,
+      "results": [
+        {
+          "behavior_id": "approval-gated-tool-operation",
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence_ref_count": 2
+        }
+      ]
+    },
+    {
+      "fixture_id": "cross-source-order-ambiguity",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 4,
+      "results": [
+        {
+          "behavior_id": "approval-gated-tool-operation",
+          "truth": "UNKNOWN",
+          "status": "PARTIAL",
+          "evidence_ref_count": 2
+        }
+      ]
+    },
+    {
+      "fixture_id": "unsupported-resource-identity",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 2,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "FALSE",
+          "status": "EVALUATED",
+          "evidence_ref_count": 1
+        }
+      ]
+    },
+    {
+      "fixture_id": "effect-unverified",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 2,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "FALSE",
+          "status": "EVALUATED",
+          "evidence_ref_count": 0
+        }
+      ]
+    },
+    {
+      "fixture_id": "evaluation-limit",
+      "trust": {
+        "manifest": "SYNTHETIC_ASSUMED",
+        "event_integrity": "VERIFIED",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "SYNTHETIC_ASSUMED",
+        "policy_authority": "SYNTHETIC_ASSUMED"
+      },
+      "fact_count": 6,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "LIMIT_REACHED",
+          "evidence_ref_count": 0
+        }
+      ]
+    },
+    {
+      "fixture_id": "oversized-trust-manifest",
+      "trust": {
+        "manifest": "LIMIT_REACHED",
+        "event_integrity": "UNKNOWN",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "UNKNOWN",
+        "policy_authority": "UNKNOWN"
+      },
+      "fact_count": 0,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "LIMIT_REACHED",
+          "evidence_ref_count": 0
+        }
+      ]
+    },
+    {
+      "fixture_id": "malformed-trust-assertion",
+      "trust": {
+        "manifest": "INVALID",
+        "event_integrity": "UNKNOWN",
+        "source_authenticity": "UNVERIFIED",
+        "coverage": "UNKNOWN",
+        "policy_authority": "UNKNOWN"
+      },
+      "fact_count": 0,
+      "results": [
+        {
+          "behavior_id": "per-turn-distinct-operation-count",
+          "truth": "UNKNOWN",
+          "status": "UNSUPPORTED",
+          "evidence_ref_count": 0
+        }
+      ]
+    }
+  ]
+}

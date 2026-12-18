@@ -1,0 +1,287 @@
+{
+  "witness": {
+    "witness_contract_version": "operation-count-witness.v1",
+    "rule": {
+      "ast_version": "model-b-rule.v1",
+      "rule_id": "P15-PER-TURN-DISTINCT-OPERATION-COUNT",
+      "rule_version": "1.0.0",
+      "threshold": 2
+    },
+    "predicate": "DistinctTrustedOperations(Window, Scope) > Threshold",
+    "scope": {
+      "session_id": "sample-session",
+      "source_type": "agenzer.synthetic_fixture",
+      "connection_id": "sample-connection",
+      "native_thread_id": "sample-thread",
+      "turn_id": "sample-turn"
+    },
+    "window": {
+      "window_id": "phase-2.4-sample-window",
+      "input_protocol_version": "bounded-window-input.v1",
+      "collector_epochs": [
+        "epoch-1"
+      ],
+      "header_digest": "ec89695cb2289f2f98e7554387126911252445c008d7152d1bf5a8e5d2178d0b",
+      "manifest_digest": "846cae1fb1e2ea572eb45468257031b7901f0ef5ffb6b44b24986b84f81453c0",
+      "membership_status": "VALIDATED_COMPLETE_WINDOW"
+    },
+    "claim": {
+      "kind": "POSITIVE_COUNT_LOWER_BOUND",
+      "operator": ">",
+      "threshold": 2,
+      "lower_bound": 3,
+      "exact_total_count": false,
+      "claim_scope": "OBSERVED_WINDOW_MEMBERSHIP"
+    },
+    "operation_evidence": [
+      {
+        "stable_operation_identity": "[\"OperationKey\",\"agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id\",\"{\\\"connection_id\\\":\\\"sample-connection\\\",\\\"correlation_kind\\\":\\\"item_id\\\",\\\"correlation_value\\\":\\\"sample-operation-0\\\",\\\"native_thread_id\\\":\\\"sample-thread\\\",\\\"session_id\\\":\\\"sample-session\\\",\\\"turn_id\\\":\\\"sample-turn\\\"}\"]",
+        "operation_key": {
+          "type": "OperationKey",
+          "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+          "known": true,
+          "value": "{\"connection_id\":\"sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"sample-operation-0\",\"native_thread_id\":\"sample-thread\",\"session_id\":\"sample-session\",\"turn_id\":\"sample-turn\"}"
+        },
+        "session_id": "sample-session",
+        "source_type": "agenzer.synthetic_fixture",
+        "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+        "source_contract_version": "1.0.0",
+        "collector_epoch": "epoch-1",
+        "turn_id": "sample-turn",
+        "event_reference": "sample-event-0",
+        "fact_reference": "sample-fact-0",
+        "evidence_digest": "194d47e56b34d88f2192a5ea5a8cb2ee82f03a83fe1fafccb851cc329b3aeeef",
+        "evidence": {
+          "event_id": "sample-event-0",
+          "fact_id": "sample-fact-0",
+          "operation_identity": {
+            "id": "sample-operation-0",
+            "kind": "item_id"
+          },
+          "operation_key": {
+            "type": "OperationKey",
+            "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+            "known": true,
+            "value": "{\"connection_id\":\"sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"sample-operation-0\",\"native_thread_id\":\"sample-thread\",\"session_id\":\"sample-session\",\"turn_id\":\"sample-turn\"}"
+          },
+          "predicate_id": "ToolStarted@1.0.0",
+          "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+          "source_contract_version": "1.0.0",
+          "source_type": "agenzer.synthetic_fixture",
+          "collector_epoch": "epoch-1",
+          "session_id": "sample-session",
+          "connection_id": "sample-connection",
+          "native_thread_id": "sample-thread",
+          "turn_id": "sample-turn",
+          "evidence_role": "counted-operation",
+          "derivation_rule_id": "P15-TOOL-START-REPORTED",
+          "derivation_rule_version": "1.0.0",
+          "event_type": "TOOL_STARTED",
+          "collection_sequence_number": 1,
+          "observation_status": "MOCK",
+          "capture_coverage": {
+            "state": "COMPLETE",
+            "capture_mode": "metadata",
+            "redacted": false,
+            "truncated": false,
+            "gap": false
+          },
+          "trust_status": "SYNTHETIC_ASSUMED",
+          "evidence_integrity_status": "VERIFIED"
+        },
+        "trust_requirements": {
+          "trust_domain": "SYNTHETIC_TEST_ONLY",
+          "required_trust_status": "SYNTHETIC_ASSUMED",
+          "required_integrity_status": "VERIFIED",
+          "source_authenticity": "UNVERIFIED"
+        },
+        "provenance": {
+          "predicate_id": "ToolStarted@1.0.0",
+          "derivation_rule_id": "P15-TOOL-START-REPORTED",
+          "derivation_rule_version": "1.0.0",
+          "event_type": "TOOL_STARTED",
+          "native_order_used": false
+        }
+      },
+      {
+        "stable_operation_identity": "[\"OperationKey\",\"agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id\",\"{\\\"connection_id\\\":\\\"sample-connection\\\",\\\"correlation_kind\\\":\\\"item_id\\\",\\\"correlation_value\\\":\\\"sample-operation-1\\\",\\\"native_thread_id\\\":\\\"sample-thread\\\",\\\"session_id\\\":\\\"sample-session\\\",\\\"turn_id\\\":\\\"sample-turn\\\"}\"]",
+        "operation_key": {
+          "type": "OperationKey",
+          "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+          "known": true,
+          "value": "{\"connection_id\":\"sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"sample-operation-1\",\"native_thread_id\":\"sample-thread\",\"session_id\":\"sample-session\",\"turn_id\":\"sample-turn\"}"
+        },
+        "session_id": "sample-session",
+        "source_type": "agenzer.synthetic_fixture",
+        "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+        "source_contract_version": "1.0.0",
+        "collector_epoch": "epoch-1",
+        "turn_id": "sample-turn",
+        "event_reference": "sample-event-1",
+        "fact_reference": "sample-fact-1",
+        "evidence_digest": "4a1181bca125f0271c48a2bfc82ee5cefc352e33b5a02367778c327b2901b43a",
+        "evidence": {
+          "event_id": "sample-event-1",
+          "fact_id": "sample-fact-1",
+          "operation_identity": {
+            "id": "sample-operation-1",
+            "kind": "item_id"
+          },
+          "operation_key": {
+            "type": "OperationKey",
+            "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+            "known": true,
+            "value": "{\"connection_id\":\"sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"sample-operation-1\",\"native_thread_id\":\"sample-thread\",\"session_id\":\"sample-session\",\"turn_id\":\"sample-turn\"}"
+          },
+          "predicate_id": "ToolStarted@1.0.0",
+          "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+          "source_contract_version": "1.0.0",
+          "source_type": "agenzer.synthetic_fixture",
+          "collector_epoch": "epoch-1",
+          "session_id": "sample-session",
+          "connection_id": "sample-connection",
+          "native_thread_id": "sample-thread",
+          "turn_id": "sample-turn",
+          "evidence_role": "counted-operation",
+          "derivation_rule_id": "P15-TOOL-START-REPORTED",
+          "derivation_rule_version": "1.0.0",
+          "event_type": "TOOL_STARTED",
+          "collection_sequence_number": 2,
+          "observation_status": "MOCK",
+          "capture_coverage": {
+            "state": "COMPLETE",
+            "capture_mode": "metadata",
+            "redacted": false,
+            "truncated": false,
+            "gap": false
+          },
+          "trust_status": "SYNTHETIC_ASSUMED",
+          "evidence_integrity_status": "VERIFIED"
+        },
+        "trust_requirements": {
+          "trust_domain": "SYNTHETIC_TEST_ONLY",
+          "required_trust_status": "SYNTHETIC_ASSUMED",
+          "required_integrity_status": "VERIFIED",
+          "source_authenticity": "UNVERIFIED"
+        },
+        "provenance": {
+          "predicate_id": "ToolStarted@1.0.0",
+          "derivation_rule_id": "P15-TOOL-START-REPORTED",
+          "derivation_rule_version": "1.0.0",
+          "event_type": "TOOL_STARTED",
+          "native_order_used": false
+        }
+      },
+      {
+        "stable_operation_identity": "[\"OperationKey\",\"agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id\",\"{\\\"connection_id\\\":\\\"sample-connection\\\",\\\"correlation_kind\\\":\\\"item_id\\\",\\\"correlation_value\\\":\\\"sample-operation-2\\\",\\\"native_thread_id\\\":\\\"sample-thread\\\",\\\"session_id\\\":\\\"sample-session\\\",\\\"turn_id\\\":\\\"sample-turn\\\"}\"]",
+        "operation_key": {
+          "type": "OperationKey",
+          "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+          "known": true,
+          "value": "{\"connection_id\":\"sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"sample-operation-2\",\"native_thread_id\":\"sample-thread\",\"session_id\":\"sample-session\",\"turn_id\":\"sample-turn\"}"
+        },
+        "session_id": "sample-session",
+        "source_type": "agenzer.synthetic_fixture",
+        "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+        "source_contract_version": "1.0.0",
+        "collector_epoch": "epoch-1",
+        "turn_id": "sample-turn",
+        "event_reference": "sample-event-2",
+        "fact_reference": "sample-fact-2",
+        "evidence_digest": "22adb0db1b9deb87014ce36943c28566866bfd0983840647beb490e084ab384d",
+        "evidence": {
+          "event_id": "sample-event-2",
+          "fact_id": "sample-fact-2",
+          "operation_identity": {
+            "id": "sample-operation-2",
+            "kind": "item_id"
+          },
+          "operation_key": {
+            "type": "OperationKey",
+            "namespace": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0/operation/item_id",
+            "known": true,
+            "value": "{\"connection_id\":\"sample-connection\",\"correlation_kind\":\"item_id\",\"correlation_value\":\"sample-operation-2\",\"native_thread_id\":\"sample-thread\",\"session_id\":\"sample-session\",\"turn_id\":\"sample-turn\"}"
+          },
+          "predicate_id": "ToolStarted@1.0.0",
+          "source_contract_id": "agenzer.synthetic_fixture/common-event-0.2.0/adapter-1.0.0",
+          "source_contract_version": "1.0.0",
+          "source_type": "agenzer.synthetic_fixture",
+          "collector_epoch": "epoch-1",
+          "session_id": "sample-session",
+          "connection_id": "sample-connection",
+          "native_thread_id": "sample-thread",
+          "turn_id": "sample-turn",
+          "evidence_role": "counted-operation",
+          "derivation_rule_id": "P15-TOOL-START-REPORTED",
+          "derivation_rule_version": "1.0.0",
+          "event_type": "TOOL_STARTED",
+          "collection_sequence_number": 3,
+          "observation_status": "MOCK",
+          "capture_coverage": {
+            "state": "COMPLETE",
+            "capture_mode": "metadata",
+            "redacted": false,
+            "truncated": false,
+            "gap": false
+          },
+          "trust_status": "SYNTHETIC_ASSUMED",
+          "evidence_integrity_status": "VERIFIED"
+        },
+        "trust_requirements": {
+          "trust_domain": "SYNTHETIC_TEST_ONLY",
+          "required_trust_status": "SYNTHETIC_ASSUMED",
+          "required_integrity_status": "VERIFIED",
+          "source_authenticity": "UNVERIFIED"
+        },
+        "provenance": {
+          "predicate_id": "ToolStarted@1.0.0",
+          "derivation_rule_id": "P15-TOOL-START-REPORTED",
+          "derivation_rule_version": "1.0.0",
+          "event_type": "TOOL_STARTED",
+          "native_order_used": false
+        }
+      }
+    ],
+    "trust_references": {
+      "trust_domain": "SYNTHETIC_TEST_ONLY",
+      "evidence_trust_status": "SYNTHETIC_ASSUMED",
+      "source_authenticity": "UNVERIFIED",
+      "authentication_claim": false
+    },
+    "coverage_context": {
+      "state": "COMPLETE_FOR_DECLARED_SCOPE",
+      "closed_world": true,
+      "synthetic_seal_verified": true,
+      "known_gap_count": 0,
+      "coverage_id": null,
+      "negative_claims_supported": false
+    },
+    "provenance": {
+      "derivation_rule_id": "P15-TOOL-START-REPORTED",
+      "derivation_rule_version": "1.0.0",
+      "selection_rule": "LEXICOGRAPHIC_STABLE_OPERATION_IDENTITY_THEN_EVENT_AND_FACT_REFERENCE",
+      "native_causality_inferred": false
+    },
+    "resource_usage": {
+      "witness_operation_count": 3,
+      "distinct_trusted_operation_count_observed": 8,
+      "input_event_count": 8,
+      "witness_state_bytes": 8344,
+      "witness_output_evidence_bytes": 8344,
+      "source_authenticity": "UNVERIFIED"
+    },
+    "completeness": "CARDINALITY_MINIMAL_FOR_POSITIVE_THRESHOLD",
+    "digest": "9acf36374d6f5dc9e78efadfde06a86d2231b8eb55b6eb01a6666ce33681bae4"
+  },
+  "verification": {
+    "status": "VERIFIED_WITHIN_SYNTHETIC_CONTRACT",
+    "verified": true,
+    "claim": "POSITIVE_COUNT_LOWER_BOUND",
+    "threshold": 2,
+    "lower_bound": 3,
+    "exact_total_count": false,
+    "source_authenticity": "UNVERIFIED",
+    "witness_bytes": 10220
+  },
+  "evidence_resolved_within_synthetic_fixture": true
+}

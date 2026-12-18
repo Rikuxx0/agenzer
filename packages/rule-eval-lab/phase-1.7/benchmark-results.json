@@ -1,0 +1,218 @@
+{
+  "schema_version": "phase-1.7-performance-benchmark.v1",
+  "environment": {
+    "node": "v26.13.1",
+    "platform": "darwin",
+    "arch": "arm64",
+    "os_release": "27.2.0",
+    "cpu_count": 10
+  },
+  "protocol": {
+    "samples_per_size": 20,
+    "warmup_per_child": 1,
+    "execution_order": [
+      100,
+      1000,
+      10000
+    ],
+    "input_kind": "researcher-generated synthetic MOCK events; no store/API reads"
+  },
+  "cases": [
+    {
+      "event_count": 100,
+      "sample_count": 20,
+      "warmup_count": 1,
+      "stage_timings_ms": {
+        "input_loading": {
+          "median_ms": 0.1536,
+          "p95_ms": 0.3202
+        },
+        "event_validation": {
+          "median_ms": 0.3378,
+          "p95_ms": 0.6003
+        },
+        "source_contract_resolution": {
+          "median_ms": 0.0043,
+          "p95_ms": 0.007
+        },
+        "integrity_verification": {
+          "median_ms": 1.1896,
+          "p95_ms": 1.3646
+        },
+        "coverage_validation": {
+          "median_ms": 0.0587,
+          "p95_ms": 0.0737
+        },
+        "fact_extraction": {
+          "median_ms": 1.4433,
+          "p95_ms": 1.8679
+        },
+        "model_b_evaluation": {
+          "median_ms": 1.439,
+          "p95_ms": 1.8649
+        },
+        "model_input_projection": {
+          "median_ms": 0.0263,
+          "p95_ms": 0.0397
+        },
+        "result_projection": {
+          "median_ms": 0.1855,
+          "p95_ms": 0.2303
+        },
+        "end_to_end": {
+          "median_ms": 6.9213,
+          "p95_ms": 8.2782
+        }
+      },
+      "median_peak_rss_bytes": 104136704,
+      "median_heap_used_bytes": 19291192,
+      "median_cpu_user_ms": 12.929,
+      "median_cpu_system_ms": 0.272,
+      "median_output_bytes": 674799,
+      "median_evaluation_steps": 103,
+      "limit_reached_rate": 0,
+      "unknown_result_rate": 0,
+      "output_limited_rate": 0,
+      "verification_statuses": [
+        "VERIFIED/SYNTHETIC_ASSUMED"
+      ]
+    },
+    {
+      "event_count": 1000,
+      "sample_count": 20,
+      "warmup_count": 1,
+      "stage_timings_ms": {
+        "input_loading": {
+          "median_ms": 1.0668,
+          "p95_ms": 1.5417
+        },
+        "event_validation": {
+          "median_ms": 2.9238,
+          "p95_ms": 4.705
+        },
+        "source_contract_resolution": {
+          "median_ms": 0.0298,
+          "p95_ms": 0.0617
+        },
+        "integrity_verification": {
+          "median_ms": 14.5166,
+          "p95_ms": 16.4191
+        },
+        "coverage_validation": {
+          "median_ms": 0.5048,
+          "p95_ms": 0.7959
+        },
+        "fact_extraction": {
+          "median_ms": 15.0564,
+          "p95_ms": 16.2642
+        },
+        "model_b_evaluation": {
+          "median_ms": 15.4613,
+          "p95_ms": 17.6787
+        },
+        "model_input_projection": {
+          "median_ms": 0.174,
+          "p95_ms": 0.2173
+        },
+        "result_projection": {
+          "median_ms": 1.9907,
+          "p95_ms": 2.108
+        },
+        "end_to_end": {
+          "median_ms": 74.9316,
+          "p95_ms": 82.7839
+        }
+      },
+      "median_peak_rss_bytes": 208977920,
+      "median_heap_used_bytes": 56024352,
+      "median_cpu_user_ms": 130.867,
+      "median_cpu_system_ms": 1.163,
+      "median_output_bytes": 5800896,
+      "median_evaluation_steps": 1003,
+      "limit_reached_rate": 1,
+      "unknown_result_rate": 1,
+      "output_limited_rate": 0,
+      "verification_statuses": [
+        "VERIFIED/SYNTHETIC_ASSUMED"
+      ]
+    },
+    {
+      "event_count": 10000,
+      "sample_count": 20,
+      "warmup_count": 1,
+      "stage_timings_ms": {
+        "input_loading": {
+          "median_ms": 10.1272,
+          "p95_ms": 18.3441
+        },
+        "event_validation": {
+          "median_ms": 32.8588,
+          "p95_ms": 37.0313
+        },
+        "source_contract_resolution": {
+          "median_ms": 0.2758,
+          "p95_ms": 0.6058
+        },
+        "integrity_verification": {
+          "median_ms": 537.2732,
+          "p95_ms": 972.5881
+        },
+        "coverage_validation": {
+          "median_ms": 5.1613,
+          "p95_ms": 5.7742
+        },
+        "fact_extraction": {
+          "median_ms": 167.4267,
+          "p95_ms": 401.0047
+        },
+        "model_b_evaluation": {
+          "median_ms": 224.4512,
+          "p95_ms": 238.2475
+        },
+        "model_input_projection": {
+          "median_ms": 2.5375,
+          "p95_ms": 3.2709
+        },
+        "result_projection": {
+          "median_ms": 28.2011,
+          "p95_ms": 29.9149
+        },
+        "end_to_end": {
+          "median_ms": 1456.2728,
+          "p95_ms": 3024.8884
+        }
+      },
+      "median_peak_rss_bytes": 431718400,
+      "median_heap_used_bytes": 139995544,
+      "median_cpu_user_ms": 2443.14,
+      "median_cpu_system_ms": 24.683,
+      "median_output_bytes": 7589,
+      "median_evaluation_steps": 10003,
+      "limit_reached_rate": 1,
+      "unknown_result_rate": 1,
+      "output_limited_rate": 1,
+      "verification_statuses": [
+        "VERIFIED/SYNTHETIC_ASSUMED"
+      ]
+    }
+  ],
+  "worker_process_cost": {
+    "samples": 20,
+    "status_counts": {
+      "COMPLETED": 20
+    },
+    "median_parent_total_ms": 95.539,
+    "median_child_wall_ms": 9.286,
+    "median_worker_startup_ms": 85.206,
+    "median_worker_termination_ms": 1.394,
+    "median_parent_overhead_ms": 86.221,
+    "median_peak_rss_bytes": 53198848,
+    "median_heap_used_bytes": 6698632,
+    "median_output_bytes": 18130
+  },
+  "caveats": [
+    "Peak RSS and CPU are measured in fresh child processes per input size; the worker-only samples separately include process startup and termination.",
+    "Stage timings are local Node.js wall-clock readings; they are workload and machine specific.",
+    "The Model B stage and result projection timings are the instrumented runTrustAwareReplay timings; other phases are separately timed around the same canonical functions."
+  ]
+}

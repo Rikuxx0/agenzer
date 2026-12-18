@@ -1,0 +1,73 @@
+{
+  "schema_version": "phase-2.0-trust-index-baseline.v1",
+  "optimization": "Expected event record selection used repeated linear scans over all manifest records",
+  "environment": {
+    "node": "v26.13.1",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu_count": 10
+  },
+  "source_measurement": "phase-2.0-benchmark.v1",
+  "cases": [
+    {
+      "input_event_count": 100,
+      "sample_count": 5,
+      "trust_assessment_median_ms": 2.3795,
+      "trust_assessment_p95_ms": 2.4741,
+      "end_to_end_replay_median_ms": 5.3828,
+      "peak_rss_bytes_median": 67600384,
+      "metric_medians": {
+        "estimated_raw_output_bytes_before_cap": 365114,
+        "result_bytes_after_cap": 365114,
+        "evaluation_steps": 4,
+        "evaluation_status": [
+          "EVALUATED"
+        ],
+        "truth_value": [
+          "FALSE"
+        ],
+        "limit_reached_rate": 0
+      }
+    },
+    {
+      "input_event_count": 1000,
+      "sample_count": 5,
+      "trust_assessment_median_ms": 21.628,
+      "trust_assessment_p95_ms": 29.7173,
+      "end_to_end_replay_median_ms": 57.8711,
+      "peak_rss_bytes_median": 125337600,
+      "metric_medians": {
+        "estimated_raw_output_bytes_before_cap": 3517372,
+        "result_bytes_after_cap": 3517372,
+        "evaluation_steps": 4,
+        "evaluation_status": [
+          "EVALUATED"
+        ],
+        "truth_value": [
+          "FALSE"
+        ],
+        "limit_reached_rate": 0
+      }
+    },
+    {
+      "input_event_count": 10000,
+      "sample_count": 5,
+      "trust_assessment_median_ms": 524.0795,
+      "trust_assessment_p95_ms": 551.1848,
+      "end_to_end_replay_median_ms": 1549.0326,
+      "peak_rss_bytes_median": 320192512,
+      "metric_medians": {
+        "estimated_raw_output_bytes_before_cap": 35057849,
+        "result_bytes_after_cap": 832436,
+        "evaluation_steps": 4,
+        "evaluation_status": [
+          "LIMIT_REACHED"
+        ],
+        "truth_value": [
+          "UNKNOWN"
+        ],
+        "limit_reached_rate": 1
+      }
+    }
+  ]
+}

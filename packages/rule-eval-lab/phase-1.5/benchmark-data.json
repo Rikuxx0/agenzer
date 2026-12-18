@@ -1,0 +1,415 @@
+{
+  "schema_version": "phase-1.5-benchmark.v1",
+  "warmup_count": 2,
+  "measured_runs": 11,
+  "rows": [
+    {
+      "size": 100,
+      "run_count": 11,
+      "warmup_count": 2,
+      "input_bytes": 93302,
+      "peak_rss_bytes": 79265792,
+      "metrics": {
+        "input_loading": {
+          "median": 0.39075000000001125,
+          "mad": 0.007792000000009125,
+          "min": 0.3716660000000047,
+          "max": 1.7221659999999943,
+          "p95": 1.7221659999999943
+        },
+        "schema_validation": {
+          "median": 0.2648,
+          "mad": 0.010399999999999965,
+          "min": 0.2478,
+          "max": 0.4743,
+          "p95": 0.4743
+        },
+        "source_contract_resolution": {
+          "median": 0.2587,
+          "mad": 0.0179,
+          "min": 0.2329,
+          "max": 0.3931,
+          "p95": 0.3931
+        },
+        "fact_extraction": {
+          "median": 1.1084,
+          "mad": 0.062100000000000044,
+          "min": 1.0463,
+          "max": 1.5956,
+          "p95": 1.5956
+        },
+        "predicate_evaluation": {
+          "median": 1.6842,
+          "mad": 0.0948,
+          "min": 1.5629,
+          "max": 2.2024,
+          "p95": 2.2024
+        },
+        "result_projection": {
+          "median": 0.1842,
+          "mad": 0.0063,
+          "min": 0.168,
+          "max": 0.3092,
+          "p95": 0.3092
+        },
+        "evidence_trace_generation": {
+          "median": 0.1287,
+          "mad": 0.0012999999999999956,
+          "min": 0.1251,
+          "max": 0.1389,
+          "p95": 0.1389
+        },
+        "total": {
+          "median": 3.9059,
+          "mad": 0.1025999999999998,
+          "min": 3.8033,
+          "max": 6.3715,
+          "p95": 6.3715
+        },
+        "heap_used_after_gc": {
+          "median": 6955024,
+          "mad": 84472,
+          "min": 6800288,
+          "max": 7060448,
+          "p95": 7060448
+        },
+        "heap_delta_after_gc": {
+          "median": 43432,
+          "mad": 10632,
+          "min": 24272,
+          "max": 132368,
+          "p95": 132368
+        },
+        "output_bytes": {
+          "median": 493086,
+          "mad": 1,
+          "min": 493083,
+          "max": 493088,
+          "p95": 493088
+        },
+        "generated_fact_count": {
+          "median": 200,
+          "mad": 0,
+          "min": 200,
+          "max": 200,
+          "p95": 200
+        },
+        "unsupported_fact_count": {
+          "median": 0,
+          "mad": 0,
+          "min": 0,
+          "max": 0,
+          "p95": 0
+        },
+        "unknown_rate": {
+          "median": 0,
+          "mad": 0,
+          "min": 0,
+          "max": 0,
+          "p95": 0
+        },
+        "limit_reached_rate": {
+          "median": 0,
+          "mad": 0,
+          "min": 0,
+          "max": 0,
+          "p95": 0
+        },
+        "evidence_reference_count": {
+          "median": 100,
+          "mad": 0,
+          "min": 100,
+          "max": 100,
+          "p95": 100
+        },
+        "eval_steps": {
+          "median": 0,
+          "mad": 0,
+          "min": 0,
+          "max": 0,
+          "p95": 0
+        }
+      },
+      "environment": {
+        "node": "v26.13.1",
+        "platform": "darwin",
+        "arch": "arm64",
+        "os_release": "27.2.0",
+        "cpus": 10,
+        "gc_exposed": true
+      }
+    },
+    {
+      "size": 1000,
+      "run_count": 11,
+      "warmup_count": 2,
+      "input_bytes": 900608,
+      "peak_rss_bytes": 164413440,
+      "metrics": {
+        "input_loading": {
+          "median": 3.6056660000000136,
+          "mad": 0.08883200000011016,
+          "min": 3.4680419999999685,
+          "max": 17.044290999999987,
+          "p95": 17.044290999999987
+        },
+        "schema_validation": {
+          "median": 2.5417,
+          "mad": 0.043400000000000105,
+          "min": 2.0576,
+          "max": 2.7946,
+          "p95": 2.7946
+        },
+        "source_contract_resolution": {
+          "median": 2.515,
+          "mad": 0.011400000000000077,
+          "min": 2.4351,
+          "max": 2.7666,
+          "p95": 2.7666
+        },
+        "fact_extraction": {
+          "median": 11.7135,
+          "mad": 0.16300000000000026,
+          "min": 11.5226,
+          "max": 13.8111,
+          "p95": 13.8111
+        },
+        "predicate_evaluation": {
+          "median": 15.1714,
+          "mad": 0.5657999999999994,
+          "min": 14.5421,
+          "max": 16.8346,
+          "p95": 16.8346
+        },
+        "result_projection": {
+          "median": 1.7673,
+          "mad": 0.04420000000000002,
+          "min": 1.6564,
+          "max": 2.0094,
+          "p95": 2.0094
+        },
+        "evidence_trace_generation": {
+          "median": 1.2337,
+          "mad": 0.01649999999999996,
+          "min": 1.1745,
+          "max": 1.3745,
+          "p95": 1.3745
+        },
+        "total": {
+          "median": 37.3581,
+          "mad": 0.707099999999997,
+          "min": 36.1762,
+          "max": 52.9298,
+          "p95": 52.9298
+        },
+        "heap_used_after_gc": {
+          "median": 12741424,
+          "mad": 101880,
+          "min": 12340312,
+          "max": 12920608,
+          "p95": 12920608
+        },
+        "heap_delta_after_gc": {
+          "median": 282312,
+          "mad": 19672,
+          "min": 33136,
+          "max": 378144,
+          "p95": 378144
+        },
+        "output_bytes": {
+          "median": 4900409,
+          "mad": 1,
+          "min": 4900407,
+          "max": 4900410,
+          "p95": 4900410
+        },
+        "generated_fact_count": {
+          "median": 2000,
+          "mad": 0,
+          "min": 2000,
+          "max": 2000,
+          "p95": 2000
+        },
+        "unsupported_fact_count": {
+          "median": 0,
+          "mad": 0,
+          "min": 0,
+          "max": 0,
+          "p95": 0
+        },
+        "unknown_rate": {
+          "median": 0,
+          "mad": 0,
+          "min": 0,
+          "max": 0,
+          "p95": 0
+        },
+        "limit_reached_rate": {
+          "median": 0,
+          "mad": 0,
+          "min": 0,
+          "max": 0,
+          "p95": 0
+        },
+        "evidence_reference_count": {
+          "median": 1000,
+          "mad": 0,
+          "min": 1000,
+          "max": 1000,
+          "p95": 1000
+        },
+        "eval_steps": {
+          "median": 0,
+          "mad": 0,
+          "min": 0,
+          "max": 0,
+          "p95": 0
+        }
+      },
+      "environment": {
+        "node": "v26.13.1",
+        "platform": "darwin",
+        "arch": "arm64",
+        "os_release": "27.2.0",
+        "cpus": 10,
+        "gc_exposed": true
+      }
+    },
+    {
+      "size": 10000,
+      "run_count": 11,
+      "warmup_count": 2,
+      "input_bytes": 9000614,
+      "peak_rss_bytes": 498139136,
+      "metrics": {
+        "input_loading": {
+          "median": 41.10208399999965,
+          "mad": 1.8544179999996686,
+          "min": 38.38249999999971,
+          "max": 157.01087499999994,
+          "p95": 157.01087499999994
+        },
+        "schema_validation": {
+          "median": 21.7807,
+          "mad": 0.2090999999999994,
+          "min": 21.2643,
+          "max": 22.3013,
+          "p95": 22.3013
+        },
+        "source_contract_resolution": {
+          "median": 31.9307,
+          "mad": 0.5311000000000021,
+          "min": 30.5281,
+          "max": 32.519,
+          "p95": 32.519
+        },
+        "fact_extraction": {
+          "median": 117.0081,
+          "mad": 1.254099999999994,
+          "min": 114.1401,
+          "max": 120.5002,
+          "p95": 120.5002
+        },
+        "predicate_evaluation": {
+          "median": 180.1613,
+          "mad": 0.42509999999998627,
+          "min": 175.4031,
+          "max": 185.7733,
+          "p95": 185.7733
+        },
+        "result_projection": {
+          "median": 25.776,
+          "mad": 0.5747999999999998,
+          "min": 23.48,
+          "max": 55.6695,
+          "p95": 55.6695
+        },
+        "evidence_trace_generation": {
+          "median": 16.0086,
+          "mad": 0.4156999999999975,
+          "min": 15.3527,
+          "max": 43.6073,
+          "p95": 43.6073
+        },
+        "total": {
+          "median": 421.0322,
+          "mad": 3.052400000000034,
+          "min": 416.9828,
+          "max": 534.5978,
+          "p95": 534.5978
+        },
+        "heap_used_after_gc": {
+          "median": 71621808,
+          "mad": 94624,
+          "min": 68054384,
+          "max": 71783776,
+          "p95": 71783776
+        },
+        "heap_delta_after_gc": {
+          "median": 3164304,
+          "mad": 40448,
+          "min": 172376,
+          "max": 3298152,
+          "p95": 3298152
+        },
+        "output_bytes": {
+          "median": 49018435,
+          "mad": 1,
+          "min": 49018434,
+          "max": 49018437,
+          "p95": 49018437
+        },
+        "generated_fact_count": {
+          "median": 20000,
+          "mad": 0,
+          "min": 20000,
+          "max": 20000,
+          "p95": 20000
+        },
+        "unsupported_fact_count": {
+          "median": 0,
+          "mad": 0,
+          "min": 0,
+          "max": 0,
+          "p95": 0
+        },
+        "unknown_rate": {
+          "median": 0,
+          "mad": 0,
+          "min": 0,
+          "max": 0,
+          "p95": 0
+        },
+        "limit_reached_rate": {
+          "median": 0,
+          "mad": 0,
+          "min": 0,
+          "max": 0,
+          "p95": 0
+        },
+        "evidence_reference_count": {
+          "median": 10000,
+          "mad": 0,
+          "min": 10000,
+          "max": 10000,
+          "p95": 10000
+        },
+        "eval_steps": {
+          "median": 0,
+          "mad": 0,
+          "min": 0,
+          "max": 0,
+          "p95": 0
+        }
+      },
+      "environment": {
+        "node": "v26.13.1",
+        "platform": "darwin",
+        "arch": "arm64",
+        "os_release": "27.2.0",
+        "cpus": 10,
+        "gc_exposed": true
+      }
+    }
+  ]
+}

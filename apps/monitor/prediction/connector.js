@@ -14,6 +14,7 @@ const { appendPrediction, ALERT_ID } = require('./storage');
 const { AlertManager } = require('./alert-manager');
 const { SCOPEORACLE_EVENT_TYPES, sanitizePersistedEvent, safeReason, scopeOraclePrefix, isolateAppServerThread, validResponse } = require('./connector-contract');
 const { ThreadFreshnessTracker } = require('./thread-freshness');
+const { classifyTurnOutcome, mergeTurnState } = require('../../../packages/analysis-core/turn-outcome');
 
 
 // --- Session-scoped prediction scheduler and lifecycle ---
@@ -173,15 +174,19 @@ class EngineConnector {
 
   recordTurnState(event) {
     const type = event?.event_type;
-    const state = type === 'TURN_STARTED' ? 'RUNNING' : type === 'TURN_COMPLETED' ? 'COMPLETED' : type === 'TURN_INTERRUPTED' ? 'INTERRUPTED' : type === 'TURN_FAILED' ? 'FAILED' : null;
+    const appServer = event?.source?.type === 'codex_app_server';
+    const classification = appServer ? classifyTurnOutcome(event) : null;
+    const state = type === 'TURN_STARTED' ? 'RUNNING' : appServer
+      ? (classification?.terminal_observed ? classification.outcome : null)
+      : type === 'TURN_COMPLETED' ? 'COMPLETED' : type === 'TURN_INTERRUPTED' ? 'INTERRUPTED' : type === 'TURN_FAILED' ? 'FAILED' : null;
     const threadId = event?.native_session_id, turnId = event?.correlation?.turn_id;
     if (!state || typeof threadId !== 'string' || !threadId || typeof turnId !== 'string' || !turnId) return;
     const connectionId = event.metadata?.connection_id || '';
     const key = `${connectionId}\0${threadId}\0${turnId}`;
-    this.turnStates.set(key, {
-      state, event_id: event.event_id, sequence_number: event.sequence_number,
-      observed_at: event.observed_at || null, occurred_at: event.occurred_at || null
-    });
+    const previous = this.turnStates.get(key) || null;
+    const incoming = { state, event_id: event.event_id, sequence_number: event.sequence_number, observed_at: event.observed_at || null, occurred_at: event.occurred_at || null };
+    const merged = appServer ? mergeTurnState(previous, event, classification) : (previous && previous.state !== 'RUNNING' && state === 'RUNNING' ? previous : incoming);
+    if (merged) this.turnStates.set(key, merged);
   }
 
   predictionTimingFor(anchorEvent, sequence, phase, availableAt) {
@@ -195,6 +200,7 @@ class EngineConnector {
     if (turn?.state === 'COMPLETED') reason = 'turn_completed_before_prediction';
     else if (turn?.state === 'INTERRUPTED') reason = 'turn_interrupted_before_prediction';
     else if (turn?.state === 'FAILED') reason = 'turn_failed_before_prediction';
+    else if (['UNKNOWN_TERMINAL', 'CONFLICT', 'PROTOCOL_ERROR', 'UNSUPPORTED_VERSION'].includes(turn?.state)) reason = 'turn_outcome_unresolved';
     else if (turn?.state !== 'RUNNING') reason = 'turn_state_unavailable';
     else if (this.predictorType === 'scopeoracle' && freshness.stale) reason = freshness.reason;
     else if (semanticAdvanced) reason = 'semantic_history_advanced_before_prediction';

@@ -11,6 +11,7 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { classifyTurnOutcome, mergeTurnState } = require('../../packages/analysis-core/turn-outcome');
 const { spawn } = require('node:child_process');
 const { CodexAppServerAdapter } = require('../monitor/codex-app-server');
 const { ServerRequestGate, encodeClientTextFrame } = require('./app-server-rpc-gate');
@@ -194,24 +195,29 @@ class AppServerRuntime {
 
   // --- Connection-local Thread and Turn state ---
   observeTurnEvent(event, connectionId) {
+    if (!event || event.session_id !== this.sessionId) return;
     const turnId = event.correlation?.turn_id, threadId = event.native_session_id;
     if (event.event_type === 'USER_PROMPT' && typeof threadId === 'string' && typeof turnId === 'string') {
       const current = this.turnStates.get(`${connectionId}\0${threadId}\0${turnId}`);
       if (current?.state === 'RUNNING') current.invalidatedAt = event.observed_at;
     }
-    if (typeof threadId !== 'string' || typeof turnId !== 'string' || !['TURN_STARTED', 'TURN_COMPLETED', 'TURN_INTERRUPTED', 'TURN_FAILED'].includes(event.event_type)) return;
+    if (typeof threadId !== 'string' || typeof turnId !== 'string' || !['TURN_STARTED', 'TURN_COMPLETED', 'TURN_INTERRUPTED', 'TURN_FAILED', 'TURN_STATUS_UNKNOWN'].includes(event.event_type)) return;
     const key = `${connectionId}\0${threadId}\0${turnId}`;
-    const current = this.turnStates.get(key) || { sessionId: this.sessionId, connectionId, threadId, turnId };
-    const terminal = event.event_type !== 'TURN_STARTED';
-    current.state = event.event_type === 'TURN_STARTED' ? 'RUNNING' : event.event_type === 'TURN_INTERRUPTED' ? 'INTERRUPTED' : event.event_type === 'TURN_COMPLETED' ? 'COMPLETED' : 'FAILED';
-    if (event.event_type === 'TURN_STARTED') current.userInitiated = event.metadata?.user_initiated_turn === true;
-    current.updatedAt = event.observed_at;
+    const previous = this.turnStates.get(key) || null;
+    const classification = classifyTurnOutcome(event);
+    const merged = mergeTurnState(previous, event, classification);
+    const current = { ...(merged || {}), sessionId: this.sessionId, connectionId, threadId, turnId };
+    if (event.event_type === 'TURN_STARTED' && current.state === 'RUNNING') current.userInitiated = event.metadata?.user_initiated_turn === true;
+    if (merged !== previous) current.updatedAt = event.observed_at;
     this.turnStates.set(key, current);
-    if (terminal) {
+    const terminal = classification.terminal_observed;
+    if (terminal && merged !== previous) {
       const request = this.interruptionRecords.get(key);
       if (request && !['INTERRUPTED', 'ALREADY_COMPLETED'].includes(request.state)) {
-        request.state = event.event_type === 'TURN_INTERRUPTED' ? 'INTERRUPTED' : event.event_type === 'TURN_COMPLETED' ? 'ALREADY_COMPLETED' : 'INTERRUPT_FAILED';
-        request.confirmedAt = event.event_type === 'TURN_INTERRUPTED' ? event.observed_at : null;
+        request.state = current.state === 'INTERRUPTED' ? 'INTERRUPTED'
+          : current.state === 'COMPLETED' ? 'ALREADY_COMPLETED'
+            : current.state === 'FAILED' ? 'INTERRUPT_FAILED' : 'INTERRUPT_OUTCOME_UNKNOWN';
+        request.confirmedAt = current.state === 'INTERRUPTED' ? event.observed_at : null;
         request.terminalEventId = event.event_id;
         this.onTurnInterruption(request);
       }
@@ -219,8 +225,8 @@ class AppServerRuntime {
   }
 
   getTurnState({ sessionId = this.sessionId, connectionId, threadId, turnId } = {}) {
-    if (sessionId !== this.sessionId || typeof connectionId !== 'string' || typeof threadId !== 'string' || typeof turnId !== 'string') return { state: 'UNKNOWN' };
-    return this.turnStates.get(`${connectionId}\0${threadId}\0${turnId}`) || { state: 'UNKNOWN', sessionId, connectionId, threadId, turnId };
+    if (sessionId !== this.sessionId || typeof connectionId !== 'string' || typeof threadId !== 'string' || typeof turnId !== 'string') return { state: 'UNKNOWN', outcome: 'NO_TERMINAL_OBSERVED' };
+    return this.turnStates.get(`${connectionId}\0${threadId}\0${turnId}`) || { state: 'UNKNOWN', outcome: 'NO_TERMINAL_OBSERVED', sessionId, connectionId, threadId, turnId };
   }
 
   /**
@@ -264,7 +270,7 @@ class AppServerRuntime {
     }, error => {
       record.rpcResponseAt = now(); record.failureReason = error.message;
       const latest = this.turnStates.get(key)?.state;
-      record.state = latest === 'COMPLETED' ? 'ALREADY_COMPLETED' : latest === 'INTERRUPTED' ? 'INTERRUPTED' : 'INTERRUPT_FAILED';
+      record.state = latest === 'COMPLETED' ? 'ALREADY_COMPLETED' : latest === 'INTERRUPTED' ? 'INTERRUPTED' : latest === 'FAILED' ? 'INTERRUPT_FAILED' : latest && latest !== 'RUNNING' ? 'INTERRUPT_OUTCOME_UNKNOWN' : 'INTERRUPT_FAILED';
       this.onTurnInterruption(record);
     });
     return record;

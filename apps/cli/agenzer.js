@@ -15,6 +15,7 @@ const { spawn, spawnSync } = require('node:child_process');
 const http = require('node:http');
 const { appendSessionEvent, MAX_EVENT_BYTES, SESSION_ID, listSessions, readSession, deleteSession } = require('../monitor/storage');
 const { CodexJsonStreamAdapter } = require('../monitor/codex-exec-json');
+const { TurnOutcomeTracker } = require('../../packages/analysis-core/turn-outcome');
 const { detectCodex } = require('./adapters/codex');
 const { resolveExecutable } = require('./launcher/resolve-executable');
 const { AppServerRuntime } = require('./app-server-bridge');
@@ -255,7 +256,7 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
       suppressPendingWarning(record.predictionId, 'interruption_confirmation_notification_sent');
       return;
     }
-    if (!['INTERRUPT_FAILED', 'ALREADY_COMPLETED', 'UNKNOWN'].includes(record.state)) return;
+    if (!['INTERRUPT_FAILED', 'INTERRUPT_OUTCOME_UNKNOWN', 'ALREADY_COMPLETED', 'UNKNOWN'].includes(record.state)) return;
     const pending = pendingPredictionWarnings.get(record.predictionId);
     const activeTurn = appServerRuntime?.getTurnState({ sessionId, connectionId: record.connectionId, threadId: record.threadId, turnId: record.turnId });
     const freshness = pending?.recheckFreshness?.() || null;
@@ -307,7 +308,7 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
     const eventTypes = {
       INTERRUPT_REQUESTED: 'TURN_INTERRUPTION_REQUESTED', INTERRUPT_ACKNOWLEDGED: 'TURN_INTERRUPTION_ACKNOWLEDGED',
       INTERRUPTED: 'TURN_INTERRUPTION_CONFIRMED', ALREADY_COMPLETED: 'TURN_INTERRUPTION_ALREADY_COMPLETED',
-      INTERRUPT_FAILED: 'TURN_INTERRUPTION_FAILED', UNKNOWN: 'TURN_INTERRUPTION_UNAVAILABLE',
+      INTERRUPT_FAILED: 'TURN_INTERRUPTION_FAILED', INTERRUPT_OUTCOME_UNKNOWN: 'TURN_INTERRUPTION_UNAVAILABLE', UNKNOWN: 'TURN_INTERRUPTION_UNAVAILABLE',
       TURN_INTERRUPTION_RPC_RESPONSE: 'TURN_INTERRUPTION_RPC_RESPONSE'
     };
     const interruptionPrediction = record.predictionId ? getPrediction(STORE, record.predictionId) : null;
@@ -452,6 +453,7 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
   emit(monitor, makeEvent(sessionId, 2, 'MONITOR_STARTED', { monitor_pid: monitor.pid }, captureMode));
   const childEnv = { ...process.env, AGENZER_SESSION_ID: sessionId, AGENZER_DATA_DIR: STORE, AGENZER_CAPTURE_MODE: captureMode, AGENZER_AGENT_VERSION: agentVersion || '' };
   let observedNativeTaskState = 'UNKNOWN';
+  const observedAppServerTurnOutcomes = new TurnOutcomeTracker();
   let deterministicInterruptTimer = null;
   let deterministicInterruptScheduled = false;
   const approvalEventByRpcId = new Map(), pendingInterventionsByItem = new Map(), emittedInterventionRequests = new Set();
@@ -467,9 +469,10 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
       appServerRuntime = await AppServerRuntime.start({
         executable, cwd: process.cwd(), sessionId, agentVersion, captureMode,
         onEvent: event => {
-          if (event.event_type === 'TURN_COMPLETED') observedNativeTaskState = 'COMPLETED';
-          if (event.event_type === 'TURN_FAILED') observedNativeTaskState = 'FAILED';
-          if (event.event_type === 'TURN_INTERRUPTED') observedNativeTaskState = 'INTERRUPTED';
+          const outcome = observedAppServerTurnOutcomes.observe(event);
+          if (outcome) observedNativeTaskState = ({
+            CONFIRMED_SUCCESS: 'COMPLETED', CONFIRMED_FAILURE: 'FAILED', CONFIRMED_INTERRUPTION: 'INTERRUPTED'
+          })[outcome.outcome] || 'UNKNOWN';
           if (controllerEnabled && event.event_type === 'APPROVAL_REQUESTED') {
             const key = event.source?.native_event_id?.replace(/^server-request:/, '');
             if (key && appServerObservationComplete) {

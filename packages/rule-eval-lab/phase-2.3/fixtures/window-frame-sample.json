@@ -1,0 +1,178 @@
+{
+  "schema_version": "bounded-window-input.v1.sample",
+  "synthetic_only": true,
+  "expected_manifest_digest": "0e858d1622160af229995c8f5aa5c1aafa7951ca623eb6e8f3c78c3ee1364fec",
+  "frames": [
+    {
+      "protocol_version": "bounded-window-input.v1",
+      "type": "BEGIN_WINDOW",
+      "window_id": "benchmark-count-3",
+      "scope": {
+        "session_id": "d638beda-c8c8-4306-9620-bfb235fe4ccc",
+        "source_type": "codex_exec_json",
+        "connection_id": null,
+        "native_thread_id": "benchmark-thread",
+        "turn_id": "benchmark-turn"
+      },
+      "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+      "source_contract_version": "0.1.0",
+      "contract_registry_version": "source-contract-registry.v4",
+      "fact_projection": {
+        "predicate_id": "ToolStarted@1.0.0",
+        "derivation_rule_id": "P15-TOOL-START-REPORTED",
+        "derivation_rule_version": "1.0.0",
+        "event_type": "TOOL_STARTED"
+      },
+      "collector_epochs": [
+        "synthetic-fixture-epoch"
+      ],
+      "rule": {
+        "rule_id": "P15-PER-TURN-DISTINCT-OPERATION-COUNT",
+        "rule_version": "1.0.0",
+        "max_operation_count": 4
+      },
+      "expected_event_count": 3,
+      "expected_chunk_count": 2,
+      "trust_domain": "SYNTHETIC_TEST_ONLY",
+      "synthetic_trust_assertion": "SYNTHETIC_ASSUMED"
+    },
+    {
+      "protocol_version": "bounded-window-input.v1",
+      "type": "FACT_CHUNK",
+      "window_id": "benchmark-count-3",
+      "chunk_index": 0,
+      "scope": {
+        "session_id": "d638beda-c8c8-4306-9620-bfb235fe4ccc",
+        "source_type": "codex_exec_json",
+        "connection_id": null,
+        "native_thread_id": "benchmark-thread",
+        "turn_id": "benchmark-turn"
+      },
+      "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+      "source_contract_version": "0.1.0",
+      "collector_epoch": "synthetic-fixture-epoch",
+      "event_count": 2,
+      "fact_count": 2,
+      "gap_count": 0,
+      "byte_count": 775,
+      "facts": [
+        {
+          "event_id": "fa216aaf-3288-4644-b46c-bfd90735c9b1",
+          "fact_id": "rf-a4dba71b5df9e2f861bf14d5b774e1f6c7be19ab2ad4f34c41005f5dd8ed155a",
+          "operation_identity": {
+            "kind": "item_id",
+            "id": "generated-op-2"
+          },
+          "collection_sequence_number": 2,
+          "observation_status": "MOCK",
+          "capture_coverage": [
+            "UNKNOWN",
+            "metadata",
+            false,
+            false,
+            false
+          ],
+          "trust_status": "SYNTHETIC_ASSUMED",
+          "evidence_integrity_status": "VERIFIED"
+        },
+        {
+          "event_id": "3ee5b6d8-19f8-43a5-a494-aa6dbbfe3cc2",
+          "fact_id": "rf-c9106a97a65b5a6151aceaa09a93a1478348c74d5897ace27657cda74e78b256",
+          "operation_identity": {
+            "kind": "item_id",
+            "id": "generated-op-3"
+          },
+          "collection_sequence_number": 3,
+          "observation_status": "MOCK",
+          "capture_coverage": [
+            "UNKNOWN",
+            "metadata",
+            false,
+            false,
+            false
+          ],
+          "trust_status": "SYNTHETIC_ASSUMED",
+          "evidence_integrity_status": "VERIFIED"
+        }
+      ],
+      "digest": "9ee450780f5eecbe377636628ab710a289b98849803de2204819eff21ef98564"
+    },
+    {
+      "protocol_version": "bounded-window-input.v1",
+      "type": "FACT_CHUNK",
+      "window_id": "benchmark-count-3",
+      "chunk_index": 1,
+      "scope": {
+        "session_id": "d638beda-c8c8-4306-9620-bfb235fe4ccc",
+        "source_type": "codex_exec_json",
+        "connection_id": null,
+        "native_thread_id": "benchmark-thread",
+        "turn_id": "benchmark-turn"
+      },
+      "source_contract_id": "codex_exec_json/common-event-0.2.0/adapter-0.1.0",
+      "source_contract_version": "0.1.0",
+      "collector_epoch": "synthetic-fixture-epoch",
+      "event_count": 1,
+      "fact_count": 1,
+      "gap_count": 0,
+      "byte_count": 388,
+      "facts": [
+        {
+          "event_id": "cc66804d-048b-4559-89ac-c786e776fc1f",
+          "fact_id": "rf-ce0a818be8861cc8f3ae89856aea775eb577c50d4c89711d263e8e718a3bf4c8",
+          "operation_identity": {
+            "kind": "item_id",
+            "id": "generated-op-1"
+          },
+          "collection_sequence_number": 1,
+          "observation_status": "MOCK",
+          "capture_coverage": [
+            "UNKNOWN",
+            "metadata",
+            false,
+            false,
+            false
+          ],
+          "trust_status": "SYNTHETIC_ASSUMED",
+          "evidence_integrity_status": "VERIFIED"
+        }
+      ],
+      "digest": "9040c5d93e9b566ab3c445ba8aadf2f013a795528c4a130a3f75f317530490fb"
+    },
+    {
+      "protocol_version": "bounded-window-input.v1",
+      "type": "END_WINDOW",
+      "window_id": "benchmark-count-3",
+      "chunk_count": 2,
+      "event_count": 3,
+      "gap_chunk_count": 0,
+      "gap_count": 0,
+      "header_digest": "c80e9d57ff5fea5ba6d46f30d26bce05344bf6855ea0d3cbb53f57281f6e34ee",
+      "chunk_digests": [
+        "9ee450780f5eecbe377636628ab710a289b98849803de2204819eff21ef98564",
+        "9040c5d93e9b566ab3c445ba8aadf2f013a795528c4a130a3f75f317530490fb"
+      ],
+      "coverage": {
+        "state": "COMPLETE_FOR_DECLARED_SCOPE",
+        "closed_world": true,
+        "synthetic_seal": true,
+        "gap_ledger_status": "NOT_REQUIRED_SYNTHETIC_FIXTURE",
+        "coverage_id": "coverage-3adc45c09034595207428cc9",
+        "fields": [
+          "operation_key",
+          "tool_class"
+        ],
+        "predicate": "ToolStarted",
+        "assertion_authority": "SYNTHETIC_FIXTURE_AUTHORED",
+        "observation_window": {
+          "start_collection_sequence": 1,
+          "end_collection_sequence": 3
+        },
+        "limitations": [
+          "Researcher-authored premise for this synthetic fixture only; not a runtime completeness guarantee."
+        ]
+      },
+      "manifest_digest": "0e858d1622160af229995c8f5aa5c1aafa7951ca623eb6e8f3c78c3ee1364fec"
+    }
+  ]
+}

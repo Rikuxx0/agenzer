@@ -1,0 +1,19 @@
+{
+  "schema_validation_version": "phase-2.4-schema-validation.v1",
+  "validator": "python jsonschema 4.26.0",
+  "dialect": "Draft 2020-12",
+  "offline": true,
+  "local_reference_resolution": "bounded-worker-ipc.v1 \u2192 local Phase 2.3 bounded-window-input.v1 schema",
+  "checks": {
+    "witness_schema": "VALID",
+    "witness_sample": "VALID",
+    "ipc_schema": "VALID",
+    "ipc_input_frames": {
+      "count": 6,
+      "status": "VALID"
+    },
+    "ipc_worker_result": "VALID",
+    "worker_process_status": "COMPLETE"
+  },
+  "network_retrieval": "NOT_USED"
+}
