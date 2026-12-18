@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const MODULE_DIR = __dirname;
 const FIXTURE_DIR = path.join(MODULE_DIR, 'fixtures');
-const REPORT_DIR = path.resolve(MODULE_DIR, '../../../docs/attack-analysis/phase-2.4');
+const REPORT_DIR = path.resolve(MODULE_DIR, '../../../artifacts/research-reports/phase-2.4');
 const benchmark = readJson('benchmark-results.json');
 const phase23Oracle = readJson('phase-2.3-oracle-results.json');
 const witnessOracle = readJson('witness-oracle-results.json');

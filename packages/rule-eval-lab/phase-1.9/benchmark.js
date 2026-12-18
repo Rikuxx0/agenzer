@@ -15,7 +15,7 @@ const { sealSyntheticFixture } = require('../phase-1.6/trust-manifest');
 const { runTrustAwareReplay } = require('../phase-1.6/trust-replay');
 
 const ROOT = path.resolve(__dirname, '../../../');
-const OUTPUT = path.join(ROOT, 'docs/attack-analysis/phase-1.9/benchmark-results.json');
+const OUTPUT = path.join(ROOT, 'artifacts/research-reports/phase-1.9/benchmark-results.json');
 const SIZES = [100, 1000, 10000];
 const SAMPLES = 5;
 const BASELINE_REVISION = 'beac6ecf10c95685f9bae933f2960ca7903de7fe';

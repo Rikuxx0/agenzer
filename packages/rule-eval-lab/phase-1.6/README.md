@@ -21,4 +21,4 @@ node packages/rule-eval-lab/phase-1.6/make-results-summary.js
 node --expose-gc packages/rule-eval-lab/phase-1.6/benchmark.js > packages/rule-eval-lab/phase-1.6/benchmark-results.json
 ```
 
-All output is synthetic. A manifest digest is not producer authentication. Cross-source mappings do not affect Model B. Read the final assessment in `docs/attack-analysis/phase-1.6/18-Phase-1.6-Final-Assessment.md` before interpreting any fixture result.
+All output is synthetic. A manifest digest is not producer authentication. Cross-source mappings do not affect Model B. Read the consolidated [Research Results](../../../docs/Research-Results.md) and its limitations before interpreting any fixture result.

@@ -16,7 +16,7 @@ const { createGapRecord, appendGapLedgerRecord, recoverGapLedger } = require('./
 const { projectTrustAwareReplay } = require('./bounded-trust-projection');
 
 const ROOT = path.resolve(__dirname, '../../../');
-const OUTPUT = path.join(ROOT, 'docs/attack-analysis/phase-2.1/benchmark-results.json');
+const OUTPUT = path.join(ROOT, 'artifacts/research-reports/phase-2.1/benchmark-results.json');
 const SIZES = [100, 1000, 10000];
 const SAMPLES = 5;
 const V4 = 'codex_app_server/common-event-0.2.0/adapter-0.3.0/contract-1.0.0';

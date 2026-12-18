@@ -9,6 +9,7 @@
 | How do I run Codex and inspect a session? | [First session](../README.md#start-a-session) · [Troubleshooting](#troubleshooting) |
 | Why did a threshold crossing appear without a notification? | [Current policy and native diagnostics](prediction-quality/Native-Notification-Diagnosis.md) · [Negative controls](prediction-quality/Negative-Control-Report.md) |
 | Where should I start a research review? | [Technical handover](AGENZER_TECHNICAL_RESEARCH_HANDOVER.md) · [Thread freshness](prediction-quality/Thread-Isolated-Freshness-Fix.md) · [Early prediction](prediction-quality/Early-Prediction-Architecture.md) |
+| What did the attack-analysis research establish? | [Research results and limitations](Research-Results.md) · [Attack Path Graph](Attack-Path-Graph.md) |
 | What has actually been verified? | [Policy verification log](prediction-quality/Verification-Log.md) |
 | Where is the relevant code? | [Architecture](Architecture.md) · [Functions and module boundaries](refactoring/Function-Cluster-Map.md) · [Refactoring history](refactoring/) |
 | How are observations stored? | [Event schema](Event-Schema-Spec.md) · [JSON Schema](../packages/schemas/event.schema.json) |

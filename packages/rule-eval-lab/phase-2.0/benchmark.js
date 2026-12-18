@@ -18,7 +18,7 @@ const { appServerV2CountFixture } = require('../phase-1.8/fixtures');
 const { runFixtureWorker } = require('../phase-1.7/supervisor');
 
 const ROOT = path.resolve(__dirname, '../../../');
-const OUTPUT = path.join(ROOT, 'docs/attack-analysis/phase-2.0/benchmark-results.json');
+const OUTPUT = path.join(ROOT, 'artifacts/research-reports/phase-2.0/benchmark-results.json');
 const PREOPT_BASELINE = path.join(__dirname, 'baseline-benchmark-before-index.json');
 const SIZES = [100, 1000, 10000];
 const SAMPLE_COUNT = 5;

@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const OUT = path.resolve(__dirname, '../../../docs/attack-analysis/phase-1.7');
+const OUT = path.resolve(__dirname, '../../../artifacts/research-reports/phase-1.7');
 const benchmark = require('./benchmark-results.json');
 const resourceResults = require('./resource-exhaustion-results.json');
 const cases = benchmark.cases;

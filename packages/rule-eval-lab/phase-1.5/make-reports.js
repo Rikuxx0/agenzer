@@ -6,7 +6,7 @@ const path = require('node:path');
 const { ORACLE } = require('./oracle');
 const { CONTRACTS } = require('./source-contracts');
 
-const ROOT = path.resolve(__dirname, '../../../docs/attack-analysis/phase-1.5');
+const ROOT = path.resolve(__dirname, '../../../artifacts/research-reports/phase-1.5');
 const bench = JSON.parse(fs.readFileSync(path.join(__dirname, 'benchmark-data.json'), 'utf8'));
 const revision = 'beac6ecf10c95685f9bae933f2960ca7903de7fe';
 const capraRevision = '6cea818616ee96550307bda2e2d70ab26928d761';

@@ -123,11 +123,12 @@ function buildExplanationData() {
 }
 
 function write(name, value, targetDirectory) {
+  fs.mkdirSync(targetDirectory, { recursive: true });
   const fullPath = path.join(targetDirectory, name);
   fs.writeFileSync(fullPath, JSON.stringify(value, null, 2) + '\n');
 }
 if (require.main === module) {
-  const output = path.resolve(process.argv[2] || 'docs/attack-analysis/phase-1.4');
+  const output = path.resolve(process.argv[2] || 'artifacts/research-reports/phase-1.4');
   write('authoring-maintenance-data.json', buildAuthoringData(), output);
   write('explanation-utility-data.json', buildExplanationData(), output);
 }

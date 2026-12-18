@@ -37,4 +37,4 @@ The CLI does not accept a fixture path. Parser boundary cases are generated inte
 - `fixtures.js`, `oracle.js`, and `metamorphic.js`: fixture construction, independent expected outcomes, and predeclared transformations.
 - `benchmark.js`: isolated process benchmark at 100, 1,000, and 10,000 events.
 
-The oracle package is `fixtures/oracle-review-package.json`; it remains marked `NOT_REVIEWED` until a separate human review occurs. The generated reports are in `docs/attack-analysis/phase-1.5/`.
+The oracle package is `fixtures/oracle-review-package.json`; it remains marked `NOT_REVIEWED` until a separate human review occurs. Generated reports go to ignored `artifacts/research-reports/phase-1.5/`. See [Research Results](../../../docs/Research-Results.md) for the consolidated conclusions.

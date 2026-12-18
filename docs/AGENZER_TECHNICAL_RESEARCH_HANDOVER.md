@@ -4,6 +4,8 @@
 
 初回調査の行番号は上記HEADが基準。更新分には未コミットのThread別鮮度管理、二種類の通知、Settingsの通知診断を含む。HEAD単体では更新分を再現できない。旧報告は Git 管理外に退避された `artifacts/legacy-docs/phase-番号/` を参照し、以下では P8.2 等と略記する。他のチェックアウトにこのディレクトリがなくても読めるよう、条件と数値を併記した。
 
+攻撃分析の後続研究の結論、検証数値、未検証事項は [Research Results](Research-Results.md) に集約した。実機の Attack Path Graph の境界は [Attack Path Graph](Attack-Path-Graph.md) を参照する。この資料の初回調査時点の記述と後続研究の結果は、検証時点を区別して読む。
+
 ## 1. Executive Summary
 
 AgenZer は Codex CLI の純正画面を使いながら、操作履歴を保存し、別のモデルによる予測と実際の中断結果を比較できる研究用ソフトウェアである。研究上の中心は **どの操作を、いつ、どの根拠で観測でき、その時点で何に介入する余地があったか** にある。

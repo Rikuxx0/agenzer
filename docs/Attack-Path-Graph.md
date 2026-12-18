@@ -13,7 +13,7 @@ The graph distinguishes recorded actions, reported results, resource identity ga
 - **Rendering library:** none. The Debugger uses native SVG and a fixed-column layout. Attack Paths reuses that renderer and its controls.
 - **Existing API:** `/api/analysis/graph` returns the behavior graph. `/api/analysis/attack-path` is a separate read-only route behind the same loopback, Host, Origin, bearer-token, and request-method checks.
 - **Events and session storage:** `apps/monitor/storage.js` writes one private JSONL stream per AgenZer session. Each stored Common Event has `event_id`, `session_id`, append `sequence_number`, `source`, `event_type`, `native_session_id`, `correlation`, status fields, and capture metadata.
-- **Runtime source:** the local App Server adapter reports `codex_app_server` adapter `0.3.0`. The Phase 3.0 Source Contract Registry is `source-contract-registry.v4`; it distinguishes source-reported starts, completion reports, and failure reports. App Server connection, native thread, turn, and item identifiers scope operation correlation.
+- **Runtime source:** the local App Server adapter reports `codex_app_server` adapter `0.3.0`. The research Source Contract Registry is `source-contract-registry.v4`; it distinguishes source-reported starts, completion reports, and failure reports. App Server connection, native thread, turn, and item identifiers scope operation correlation.
 - **Prediction and event links:** the existing Behavior graph resolves warning anchors by event ID through `risk-view.mjs`. Attack Path findings link their evidence by event ID and open the same event detail inspector. They are separate from prediction warnings.
 - **Derived versus observed:** existing Behavior graph nodes mark their own derived grouping. In `attack-path-graph.v1`, graph node categories identify grouping nodes; `EVIDENCE` nodes point to stored event IDs. `SESSION`, `TURN`, `ACTION`, `RESOURCE`, `PRECONDITION`, and `RULE_FINDING` nodes are graph projections, not source events.
 - **Pagination:** the Trace view pages `/api/events`; graph APIs read the session store directly and apply their own event cap. They do not rely on whichever Trace rows happen to be loaded in the browser.
@@ -70,7 +70,7 @@ Each edge has `verification_status` (`OBSERVED`, `VERIFIED`, `INFERRED`, `UNKNOW
 
 ## Trust and coverage semantics
 
-Phase 3.0 studies validated Model B, fact adaptation, trust/coverage logic, gap evidence, and bounded witness processing against synthetic offline fixtures. They do not authenticate live Codex producers or prove runtime collection completeness.
+The completed [attack-analysis research](Research-Results.md) validated Model B, fact adaptation, trust/coverage logic, gap evidence, and bounded witness processing against synthetic offline fixtures. These results do not authenticate live Codex producers or prove runtime collection completeness.
 
 Live graph data therefore reports `trust.status=UNVERIFIED`, `source_authenticity=UNVERIFIED`, and `coverage.closed_world=false`. Coverage is `UNKNOWN` unless a recorded gap or graph limit narrows it; `MONITORING_DEGRADED` and unreadable stored lines are shown as gaps. A missing gap event is not proof that collection was complete.
 

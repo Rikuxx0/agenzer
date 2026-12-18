@@ -44,7 +44,8 @@ function buildReviewPackage() {
 }
 
 if (require.main === module) {
-  const outputPath = path.resolve(process.argv[2] || 'docs/attack-analysis/phase-1.4/oracle-review-package.json');
+  const outputPath = path.resolve(process.argv[2] || 'artifacts/research-reports/phase-1.4/oracle-review-package.json');
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.writeFileSync(outputPath, JSON.stringify(buildReviewPackage(), null, 2) + '\n');
   process.stdout.write(outputPath + '\n');
 }

@@ -40,6 +40,7 @@ flowchart LR
 - **Debugger (`apps/debugger/public`)** reads authenticated local API data and renders sessions, trace, graph, replay, settings, and inspector state. Notification/deep-link IDs select a session/event/prediction through this same API.
 - **Alert Manager** records threshold crossings and manages cooldown and duplicate suppression. The CLI rechecks the active Turn and Thread freshness for live warnings and correlates interruption requests with terminal events for interruption notices. The [adapter](../apps/notifications/notification-adapter.js) also handles explicit Settings diagnostics through the native helper alone. The AppleScript fallback cannot handle clicks. See [delivery and diagnostics](prediction-quality/Native-Notification-Diagnosis.md).
 - **Factory (`apps/factory`)** adapts the existing ScopeJudge dataset, trains/evaluates candidates, audits artifacts, and updates the model registry. It is an offline research path, not a runtime authorization component.
+- **Rule Evaluation Lab (`packages/rule-eval-lab`)** contains the synthetic Model B evaluator, fact and trust adapters, gap evidence, incremental count witness, and bounded worker experiments. Its [research results](Research-Results.md) distinguish tested fixture contracts from live-source guarantees. The Attack Path Graph's limited live use is documented separately in [Attack Path Graph](Attack-Path-Graph.md).
 
 ## Safety invariants
 

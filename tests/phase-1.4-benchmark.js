@@ -265,7 +265,8 @@ if (process.argv[2] === '--memory-child') {
   const [, , , variant, workload, sizeText] = process.argv;
   process.stdout.write(JSON.stringify(memoryChild(variant, workload, Number(sizeText))));
 } else if (require.main === module) {
-  const outputDirectory = path.resolve(process.argv[3] || 'docs/attack-analysis/phase-1.4');
+  const outputDirectory = path.resolve(process.argv[3] || 'artifacts/research-reports/phase-1.4');
+  fs.mkdirSync(outputDirectory, { recursive: true });
   if (process.argv[2] === '--performance-only') {
     fs.writeFileSync(path.join(outputDirectory, 'performance-benchmark-data.json'), JSON.stringify(runPerformanceBenchmark(), null, 2) + '\n');
   } else if (process.argv[2] === '--memory-only') {

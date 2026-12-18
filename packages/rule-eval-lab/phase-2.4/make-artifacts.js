@@ -13,7 +13,7 @@ const { runBoundedIpc } = require('./worker');
 
 const MODULE_DIR = __dirname;
 const FIXTURE_DIR = path.join(MODULE_DIR, 'fixtures');
-const REPORT_DIR = path.resolve(MODULE_DIR, '../../../docs/attack-analysis/phase-2.4');
+const REPORT_DIR = path.resolve(MODULE_DIR, '../../../artifacts/research-reports/phase-2.4');
 const OUTPUT_DIR = process.argv[2] ? path.resolve(process.argv[2]) : FIXTURE_DIR;
 
 function writeJson(file, value) { fs.writeFileSync(path.join(OUTPUT_DIR, file), JSON.stringify(value, null, 2) + '\n'); }
