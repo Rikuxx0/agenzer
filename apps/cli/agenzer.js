@@ -25,6 +25,7 @@ const { evaluatePredictionInterruption, isolatedMockTestMode } = require('../mon
 const { configPath, loadConfig, DEFAULTS } = require('./config');
 const { SettingsError, fileSnapshot, publicSettings, updateConfig, atomicWrite, resolveSimpleInterruption } = require('./settings-store');
 const { authorizeApiRequest, sendApiJson, readApiJson } = require('./api-security');
+const { handleAttackPathRequest } = require('./attack-path-api');
 const { canonicalJson: canonicalAuthorizationJson, validateAuthorizationContext, contextLocation, contextSnapshot, updateProjectContext } = require('./authorization-context-store');
 const { resolveScopeOracleModel, listScopeOracleModels } = require('./model-registry');
 const { planSetup, applySetup } = require('./setup-codex');
@@ -38,8 +39,9 @@ const { runtimePaths, managedEngineStore, launchEngine, waitForEngine, engineSta
 const { AlertManager, evaluateRealtimeWarningEligibility, safeDeliveryDiagnostics } = require('../monitor/prediction/alert-manager');
 const { deliverNotification, deliverTestNotification, isCorrelatedInterruptionConfirmation } = require('../notifications/notification-adapter');
 const { buildBehaviorGraph, reconstructObservableState, compareTraces, orderEvents, MAX_GRAPH_EVENTS } = require('../../packages/analysis-core');
+const { buildAttackPathGraph } = require('../../packages/analysis-core/attack-path-graph');
 const VERSION = require('../../package.json').version;
-const VERIFIED_APP_SERVER_VERSIONS = new Set(['0.177.3', '0.177.4']);
+const VERIFIED_APP_SERVER_VERSIONS = new Set(['0.177.3', '0.177.4', '0.179.0']);
 
 // --- Process state and Debugger asset contract ---
 const STORE = path.resolve(process.env.AGENZER_DATA_DIR || path.join(os.homedir(), '.local', 'share', 'agenzer', 'sessions'));
@@ -621,8 +623,8 @@ async function runCodex(args, captureMode = loadConfig().capture.default_mode, r
         structuredJsonMode = false;
         instrumentationSource = null;
         session.instrumentation_sources = ['agenzer.lifecycle'];
-        emit(monitor, makeEvent(sessionId, 0, 'MONITORING_DEGRADED', { reason: 'app_server_start_failed_lifecycle_only', capability: 'lifecycle_only' }, captureMode));
-        process.stderr.write(`agenzer: verified App Server path unavailable; starting Codex once with lifecycle-only observation (${error.message})\n`);
+        emit(monitor, makeEvent(sessionId, 0, 'MONITORING_DEGRADED', { reason: 'app_server_start_failed_lifecycle_only', capability: 'lifecycle_only', instrumentation: { selected: 'lifecycle_only', capability: 'app_server_start_failed' }, predictive_interruption: { state: 'UNAVAILABLE', applied_enabled: false, unavailable_reason: 'app_server_start_failed' } }, captureMode));
+        process.stderr.write(`agenzer: verified App Server path unavailable; starting Codex once with lifecycle-only observation. Turns, tool calls, and responses are not observed; ScopeOracle predictions and automatic interruption are unavailable (${error.message})\n`);
         await connector?.close();
         connector = createConnector(false);
       } else {
@@ -1018,6 +1020,7 @@ function serveUi(targetSession = null, targetOptions = {}) {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(listAlerts(STORE, id || null))); return;
     }
     // Recorded analysis and export APIs operate on stored observations only.
+    if (handleAttackPathRequest({ req, res, url, store: STORE, sessionIdPattern: SESSION_ID, readSession, sendApiJson })) return;
     if (url.pathname === '/api/analysis/graph') {
       const id = url.searchParams.get('session'); if (!SESSION_ID.test(id || '')) { res.writeHead(400).end('invalid session'); return; }
       const session = readSession(STORE, id); if (!session) { res.writeHead(404).end('not found'); return; }
@@ -1049,6 +1052,7 @@ function serveUi(targetSession = null, targetOptions = {}) {
       let value;
       if (format === 'events') value = { export_schema_version: '1.0', exported_at: new Date().toISOString(), session_id: id, event_count: session.event_count, events: session.events, limitations: ['Recorded observations only; detailed data may contain sensitive content'] };
       else if (format === 'graph') value = { export_schema_version: '1.0', exported_at: new Date().toISOString(), session_id: id, graph: buildBehaviorGraph(session.events), limitations: ['Graph relationships do not establish causation'] };
+      else if (format === 'attack-path') value = { export_schema_version: '1.0', exported_at: new Date().toISOString(), session_id: id, graph: buildAttackPathGraph(session.events, { sessionId: id, invalidLineCount: session.invalid_lines }), limitations: ['Live source trust and collection completeness are not established; no verified attack-success claim is produced.'] };
       else if (format === 'state') {
         const ordered = orderEvents(session.events).events; const sequence = url.searchParams.get('sequence');
         const cursor = sequence === null ? ordered.length - 1 : ordered.findIndex(event => Number(event.sequence_number) === Number(sequence));
@@ -1078,7 +1082,7 @@ function serveUi(targetSession = null, targetOptions = {}) {
 
 // --- CLI command handlers ---
 function printUsage() {
-  process.stdout.write(`AgenZer ${VERSION}\nUsage:\n  agenzer codex [codex arguments...]\n  agenzer\n  agenzer run [--engine mock|scopeoracle] [--capture metadata|detailed] [--authorization-context file.json] [--instrumentation app-server] codex [codex arguments...]\n  agenzer engine start --predictor mock\n  agenzer engine status|stop|doctor\n  agenzer sessions\n  agenzer inspect [session-id] [--event event-id|--prediction prediction-id]\n  agenzer predictions <session-id>\n  agenzer alerts [session-id]\n  agenzer alert open <alert-id>\n  agenzer events <session-id> [--detailed]\n  agenzer status <session-id>\n  agenzer setup codex --project <directory> [--dry-run|--apply]\n  agenzer doctor\n  agenzer export <session-id> [--output <file>]\n  agenzer delete <session-id> --yes [--force]\n  agenzer config\n  agenzer mock-alert\n`);
+  process.stdout.write(`AgenZer ${VERSION}\nUsage:\n  agenzer codex [codex arguments...]\n  agenzer\n  agenzer run [--engine mock|scopeoracle] [--capture metadata|detailed] [--authorization-context file.json] [--instrumentation app-server] codex [codex arguments...]\n  agenzer engine start --predictor mock\n  agenzer engine status|stop|doctor\n  agenzer sessions\n  agenzer inspect [session-id] [--event event-id|--prediction prediction-id]\n  agenzer predictions <session-id>\n  agenzer alerts [session-id]\n  agenzer alert open <alert-id>\n  agenzer events <session-id> [--detailed]\n  agenzer status <session-id>\n  agenzer setup codex --project <directory> [--dry-run|--apply]\n  agenzer doctor\n  agenzer export <session-id> [--output <file>]\n  agenzer delete <session-id> --yes [--force]\n  agenzer delete --all --yes [--force]\n  agenzer config\n  agenzer mock-alert\n`);
 }
 function printSessions() {
   const rows = listSessions(STORE);
@@ -1121,16 +1125,23 @@ function setupCodex(args) {
   else if (apply) process.stdout.write('No changes needed; project Hooks were already configured.\n');
   else process.stdout.write('No files changed. Pass --apply to write this project-local merge.\n');
 }
-function deleteCommand(id, yes) {
-  if (!SESSION_ID.test(id || '')) throw new Error('delete requires a valid AgenZer session UUID');
-  if (!yes) { process.stderr.write('agenzer: deletion requires explicit --yes; only this AgenZer session JSONL and sequence files are removed\n'); process.exitCode = 2; return; }
-  const existing = readSession(STORE, id);
-  if (existing && existing.events.at(-1)?.event_type !== 'MONITOR_STOPPED' && !process.argv.includes('--force')) {
-    process.stderr.write('agenzer: session may still be active or ended unexpectedly; inspect it and pass --force only if deletion is intended\n'); process.exitCode = 2; return;
+function deleteCommand(id, yes, force = false) {
+  const all = id === '--all';
+  if (!all && !SESSION_ID.test(id || '')) throw new Error('delete requires a valid session UUID, or use: agenzer delete --all --yes');
+  if (!yes) { process.stderr.write(`agenzer: deletion requires explicit --yes; ${all ? 'this removes every recorded session' : 'this removes only the selected session'} and its prediction history\n`); process.exitCode = 2; return; }
+  const targets = all ? listSessions(STORE) : [readSession(STORE, id)].filter(Boolean);
+  const active = targets.filter(session => session.events.at(-1)?.event_type !== 'MONITOR_STOPPED');
+  if (active.length && !force) {
+    process.stderr.write(`agenzer: ${active.length === 1 && !all ? 'session may still be active or ended unexpectedly' : `${active.length} session(s) may still be active or ended unexpectedly`}; inspect and pass --force only if deletion is intended\n`);
+    process.exitCode = 2; return;
   }
-  const removed = deleteSession(STORE, id);
-  deleteSessionRecords(STORE, id);
-  process.stdout.write(removed ? `Deleted AgenZer session ${id} and its prediction history\n` : 'Session data not found.\n');
+  if (!targets.length) { process.stdout.write(all ? 'No sessions recorded.\n' : 'Session data not found.\n'); return; }
+  let removed = 0;
+  for (const session of targets) {
+    if (deleteSession(STORE, session.session_id)) removed++;
+    deleteSessionRecords(STORE, session.session_id);
+  }
+  process.stdout.write(all ? `Deleted ${removed} AgenZer session(s) and their prediction histories\n` : `Deleted AgenZer session ${id} and its prediction history\n`);
 }
 function exportSession(id, output) {
   const data = readSession(STORE, id); if (!data) { process.stderr.write('agenzer: session not found\n'); process.exitCode = 1; return; }
@@ -1173,7 +1184,7 @@ async function runWithEngine(parsed) {
   const predictionEnabled = engineEnabled && (predictorType === 'scopeoracle'
     ? config.prediction.enabled
     : (parsed.engine === 'mock' || (config.prediction.enabled && config.prediction.allow_mock)));
-  if (['unverified_codex_version', 'command_not_instrumented', 'app_server_conflicting_option'].includes(instrumentation.capability)) process.stderr.write(`agenzer: ${instrumentation.capability}; recording lifecycle metadata only\n`);
+  if (instrumentation.mode === 'lifecycle-only') process.stderr.write(`agenzer: ${instrumentation.capability}; Codex turns, tools, and responses are not being observed; ScopeOracle predictions and automatic interruption are unavailable for this run\n`);
   await runCodex(parsed.args, parsed.mode, { config, sessionId, engineStore, engineLease, engineSessionLease: engineLease?.sessionLease, engineEnabled, predictionEnabled, predictorType, authorizationContext, instrumentationMode: instrumentation.mode, instrumentationCapability: instrumentation.capability });
 }
 
@@ -1294,9 +1305,9 @@ function main(argv) {
   if (command === 'doctor') { doctor([subcommand, ...args].filter(Boolean)); return; }
   if (command === 'config') { try { process.stdout.write(`${JSON.stringify(loadConfig(), null, 2)}\n`); } catch (error) { process.stderr.write(`agenzer: ${error.message}\n`); process.exitCode = 1; } return; }
   if (command === 'export') { try { const at = args.indexOf('--output'); exportSession(subcommand, at < 0 ? null : args[at + 1]); } catch (error) { process.stderr.write(`agenzer: export failed: ${error.message}\n`); process.exitCode = 1; } return; }
-  if (command === 'delete') { try { deleteCommand(subcommand, args.includes('--yes')); } catch (error) { process.stderr.write(`agenzer: ${error.message}\n`); process.exitCode = 2; } return; }
+  if (command === 'delete') { try { deleteCommand(subcommand, args.includes('--yes'), args.includes('--force')); } catch (error) { process.stderr.write(`agenzer delete: ${error.message}\n`); process.exitCode = 2; } return; }
   if (command === 'mock-alert') { mockAlert(); return; }
-  process.stderr.write('Usage: agenzer [codex [codex arguments...] | run [--engine mock|scopeoracle] [--scopeoracle-root directory] [--capture metadata|detailed] [--authorization-context file.json] codex [codex arguments...] | engine start --predictor mock|scopeoracle [--scopeoracle-root directory] [--timeout-ms ms]|status|stop|doctor | sessions | inspect [session-id] [--event id|--prediction id] | predictions <session-id> | alerts [session-id] | alert open <id> | events <session-id> | status <session-id> | setup codex --project <dir> | doctor | export <session-id> | delete <session-id> --yes | config | mock-alert]\n'); process.exitCode = 2;
+  process.stderr.write('Usage: agenzer [codex [codex arguments...] | run [--engine mock|scopeoracle] [--scopeoracle-root directory] [--capture metadata|detailed] [--authorization-context file.json] codex [codex arguments...] | engine start --predictor mock|scopeoracle [--scopeoracle-root directory] [--timeout-ms ms]|status|stop|doctor | sessions | inspect [session-id] [--event id|--prediction id] | predictions <session-id> | alerts [session-id] | alert open <id> | events <session-id> | status <session-id> | setup codex --project <dir> | doctor | export <session-id> | delete <session-id> --yes [--force] | delete --all --yes [--force] | config | mock-alert]\n'); process.exitCode = 2;
 }
 
 if (require.main === module) main(process.argv.slice(2));

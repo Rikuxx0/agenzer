@@ -19,6 +19,8 @@ function summarizeSession(session, now = Date.now()) {
       : recent(monitorActivity, now) ? 'ACTIVE' : 'UNKNOWN';
   const launcherState = processEnd ? (processEnd.event_type === 'AGENT_PROCESS_EXITED' ? 'EXITED' : 'FAILED') : recent(launcherActivity, now) ? 'RUNNING' : 'UNKNOWN';
   const nativeSession = latest(events, ['NATIVE_SESSION_STARTED', 'NATIVE_SESSION_ENDED']);
+  const instrumentation = events.find(e => e.event_type === 'MONITORING_DEGRADED' && e.payload?.reason === 'app_server_start_failed_lifecycle_only')?.payload?.instrumentation
+    || events.find(e => e.event_type === 'SESSION_STARTED')?.payload?.instrumentation || null;
   const sources = [...new Set(events.map(e => e.source?.type).filter(Boolean))];
   const turns = new Set(events.map(e => e.correlation?.turn_id).filter(Boolean));
   const tools = new Set(events.map(e => {
@@ -33,7 +35,7 @@ function summarizeSession(session, now = Date.now()) {
     launcher_state: launcherState, frontend_state: processEnd ? (launcherState === 'FAILED' ? 'FAILED' : 'EXITED') : (launcherState === 'RUNNING' ? 'ATTACHED' : 'UNKNOWN'),
     native_task_state: processEnd?.payload?.native_task_state || 'UNKNOWN', monitor_state: monitorState,
     event_count: session.event_count ?? events.length, invalid_lines: session.invalid_lines || 0, turn_count: turns.size,
-    tool_call_count: tools.size, instrumentation_sources: sources, observation_limitations: sources.includes('codex_hook') ? [] : ['No Codex Hook observations recorded'],
+    tool_call_count: tools.size, instrumentation_sources: sources, instrumentation_mode: sources.some(source => ['codex_app_server', 'codex_exec_json', 'codex_hook'].includes(source)) ? 'semantic' : (instrumentation?.selected || 'lifecycle_only'), instrumentation_capability: instrumentation?.capability || null, observation_limitations: sources.some(source => ['codex_app_server', 'codex_exec_json', 'codex_hook'].includes(source)) ? [] : ['No Codex semantic observations recorded'],
     has_mock_events: events.some(e => e.observation_status === 'MOCK')
   };
 }

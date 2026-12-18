@@ -14,10 +14,13 @@ const cli = path.resolve(__dirname, '../apps/cli/agenzer.js');
 test('automatic instrumentation is restricted to verified App Server versions and uses Exec JSON when explicit in argv', () => {
   assert.ok(VERIFIED_APP_SERVER_VERSIONS.has('0.177.3'));
   assert.ok(VERIFIED_APP_SERVER_VERSIONS.has('0.177.4'));
+  assert.ok(VERIFIED_APP_SERVER_VERSIONS.has('0.179.0'));
   assert.deepEqual(selectInstrumentation([], '0.177.3'), { mode: 'auto', capability: 'verified_app_server' });
   assert.deepEqual(selectInstrumentation([], '0.177.4'), { mode: 'auto', capability: 'verified_app_server' });
+  assert.deepEqual(selectInstrumentation([], '0.179.0'), { mode: 'auto', capability: 'verified_app_server' });
   assert.deepEqual(selectInstrumentation(['exec', '--json', 'read only'], 'unknown'), { mode: 'exec-json', capability: 'structured_events' });
   assert.deepEqual(selectInstrumentation([], '0.177.5'), { mode: 'lifecycle-only', capability: 'unverified_codex_version' });
+  assert.deepEqual(selectInstrumentation([], '0.178.0'), { mode: 'lifecycle-only', capability: 'unverified_codex_version' });
   assert.deepEqual(selectInstrumentation(['--no-daemon'], '0.177.3'), { mode: 'lifecycle-only', capability: 'app_server_conflicting_option' });
   assert.deepEqual(selectInstrumentation(['--remote', 'unix:///tmp/native.sock'], '0.177.3'), { mode: 'lifecycle-only', capability: 'app_server_conflicting_option' });
   assert.deepEqual(selectInstrumentation(['review'], '0.177.3'), { mode: 'lifecycle-only', capability: 'command_not_instrumented' });

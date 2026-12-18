@@ -173,6 +173,17 @@ test('session summary requires fresh recorded heartbeats for active state', () =
   assert.equal(summarizeSession(ended, now).launcher_state, 'EXITED');
 });
 
+test('session summary reports lifecycle-only instrumentation when semantic events are absent', () => {
+  const started = event(1, 'SESSION_STARTED', { source: { type: 'agenzer.lifecycle', adapter_version: 'test' }, payload: { instrumentation: { selected: 'lifecycle_only', capability: 'unverified_codex_version' } } });
+  const session = summarizeSession({ session_id: 's', events: [started] });
+  assert.equal(session.instrumentation_mode, 'lifecycle_only');
+  assert.equal(session.instrumentation_capability, 'unverified_codex_version');
+  assert.deepEqual(session.observation_limitations, ['No Codex semantic observations recorded']);
+  const fallback = summarizeSession({ session_id: 's', events: [event(1, 'SESSION_STARTED', { source: { type: 'agenzer.lifecycle' }, payload: { instrumentation: { selected: 'app_server', capability: 'verified_app_server' } } }), event(2, 'MONITORING_DEGRADED', { source: { type: 'agenzer.lifecycle' }, payload: { reason: 'app_server_start_failed_lifecycle_only', instrumentation: { selected: 'lifecycle_only', capability: 'app_server_start_failed' } } })] });
+  assert.equal(fallback.instrumentation_mode, 'lifecycle_only');
+  assert.equal(fallback.instrumentation_capability, 'app_server_start_failed');
+});
+
 test('session tool counts keep tool_call_id and item_id namespaces separate', () => {
   const events = [
     toolEvent(1, 'TOOL_REQUESTED', 'same'),

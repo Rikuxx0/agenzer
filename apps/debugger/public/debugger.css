@@ -251,6 +251,12 @@ svg {
   touch-action: none;
 }
 
+svg.graph-canvas { cursor: grab; }
+svg.graph-canvas.graph-panning { cursor: grabbing; }
+.graph-search { min-width: 160px; }
+.graph-search-status { min-width: 5em; }
+svg g.graph-search-match rect { stroke: #f0c674; stroke-width: 2; }
+
 svg text {
   fill: #ddd;
   font: 14px system-ui;
@@ -273,6 +279,55 @@ svg g:hover rect {
 svg path {
   fill: none;
   stroke: #8395ac;
+}
+
+svg path[role="button"] {
+  cursor: pointer;
+  pointer-events: stroke;
+}
+
+svg path.edge-inferred,
+svg path.edge-unknown,
+svg path.edge-unsupported {
+  stroke-dasharray: 2 6;
+}
+
+svg path.edge-conflict {
+  stroke: #e06c75;
+  stroke-dasharray: 2 5;
+}
+
+svg path.edge-verified {
+  stroke: #63c174;
+  stroke-width: 2.5;
+}
+
+svg path.edge-observed {
+  stroke-width: 2;
+}
+
+svg path.selected-graph-path {
+  stroke: #f0c674;
+  stroke-width: 3;
+}
+
+svg g.selected-graph-path rect {
+  stroke: #f0c674;
+  stroke-width: 2;
+}
+
+svg text.attack-node-type {
+  fill: #a8b4c2;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+svg g.attack-warning-node rect {
+  stroke: #e0a458;
+}
+
+svg g.attack-warning-node text {
+  fill: #f1c27d;
 }
 
 .controls {
@@ -543,6 +598,14 @@ nav button {
 .graph-note {
   display: block;
   margin-block: 6px;
+}
+
+.instrumentation-warning {
+  border-left: 3px solid #e0a458;
+  background: #30271b;
+  color: #f1c27d;
+  padding: 10px 12px;
+  margin-block: 8px;
 }
 
 /* Settings cards and responsive fields */

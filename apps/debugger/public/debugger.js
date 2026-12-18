@@ -45,7 +45,10 @@ let traceOffset = 0, extraFilters = {};
 let follow = true, query = '', type = '', capture = '', status = '', sort = 'Recent', watch = '', grouped = true;
 let warningOnly = false, showHeartbeats = false, forcedEventId = null, pendingScrollEventId = null;
 let warningAnchors = new Map(), warningSessionId = null, warningFetchedAt = 0, warningLoad = null, warningLoadFailed = false, deepLinkError = null;
-let graphMode = 'Behavior', compareA = '', compareB = '', connected = false, engineState = 'DISABLED', engineHealth = {}, lastEnginePoll = 0;
+let graphMode = 'Behavior', attackFilter = 'all', attackThread = '', attackTurn = '', compareA = '', compareB = '', connected = false, engineState = 'DISABLED', engineHealth = {}, lastEnginePoll = 0;
+let graphSearchQuery = '';
+const graphViewStates = new Map();
+const graphNodePositions = new Map();
 function element(tag, value) {
   const el = document.createElement(tag);
   if (value !== undefined) el.textContent = String(value);
@@ -141,7 +144,7 @@ function navigate(next){
   ({Sessions:sessionPage,Trace:tracePage,Graph:graphPage,Replay:replayPage,Compare:comparePage,Settings:settingsPage,Context:contextPage})[page]();
 }
 async function openSession(id){
-  store.switchTo(id);traceOffset=0;extraFilters={};query='';type='';watch='';follow=true;graphMode='Behavior';forcedEventId=null;pendingScrollEventId=null;
+  store.switchTo(id);traceOffset=0;extraFilters={};query='';type='';watch='';follow=true;graphMode='Behavior';attackFilter='all';attackThread='';attackTurn='';forcedEventId=null;pendingScrollEventId=null;
   warningAnchors=new Map();warningSessionId=null;warningFetchedAt=0;warningLoad=null;warningLoadFailed=false;
   history.replaceState(null,'','?session='+encodeURIComponent(id));navigate('Trace');
   const guard=store.controller;
@@ -159,8 +162,8 @@ function sessionRows(){
   const visible=sessions.filter(s=>(!capture||s.capture_mode===capture)&&(!status||s.monitor_state===status)&&(s.agent_type+s.session_id).toLowerCase().includes(needle));
   if(sort==='Event count')visible.sort((a,b)=>b.event_count-a.event_count);
   if(!visible.length){content.textContent=sessions.length?t('noMatchingSessions'):t('noRecordedSessions');return;}
-  const body=table([t('session'),t('agent'),t('captureMode'),t('lastActivity'),t('events'),t('monitor')]);
-  visible.forEach(s=>row(body,[button((s.has_mock_events?t('mock')+' · ':'')+short(s.session_id),()=>openSession(s.session_id)),s.agent_type,captureName(s.capture_mode),formatDate(s.last_observed_at,'dateTime',locale),s.event_count,shownStatus(s.monitor_state,'monitor')]));
+  const body=table([t('session'),t('agent'),t('instrumentation'),t('captureMode'),t('lastActivity'),t('events'),t('monitor')]);
+  visible.forEach(s=>row(body,[button((s.has_mock_events?t('mock')+' · ':'')+short(s.session_id),()=>openSession(s.session_id)),s.agent_type,s.instrumentation_mode==='lifecycle_only'?t('instrumentation.lifecycleOnly'):t('instrumentation.semantic'),captureName(s.capture_mode),formatDate(s.last_observed_at,'dateTime',locale),s.event_count,shownStatus(s.monitor_state,'monitor')]));
 }
 function tracePage(){
   tools.append(search(t('searchEvents'),query,v=>{query=v;traceRows();}),select(t('eventType'),[['',t('allEvents')],...[...new Set(store.events.map(e=>e.event_type))].map(v=>[v,eventLabel(v,locale)])],type,v=>{type=v;traceRows();}),
@@ -198,6 +201,11 @@ function traceRows(){
   const limit=200;
   const offset=follow?Math.max(0,filtered.length-limit):Math.max(0,Math.min(filtered.length-limit,traceOffset));
   content.append(element('small',t('matchingRecorded',{matching:filtered.length,recorded:store.events.length})+(filtered.length>limit?t('showingRange',{first:offset+1,last:Math.min(offset+limit,filtered.length)}):'')));
+  const started=store.events.find(event=>event.event_type==='SESSION_STARTED');
+  const bridgeFailed=store.events.some(event=>event.event_type==='MONITORING_DEGRADED'&&event.payload?.reason==='app_server_start_failed_lifecycle_only');
+  const selectedMode=bridgeFailed?'lifecycle_only':started?.payload?.instrumentation?.selected;
+  const semanticObserved=store.events.some(event=>['USER_PROMPT','TOOL_STARTED','TOOL_COMPLETED','TOOL_FAILED','AGENT_RESPONSE'].includes(event.event_type));
+  if((selectedMode==='lifecycle_only'&&!semanticObserved)||(!semanticObserved&&store.events.some(event=>event.event_type==='MONITORING_DEGRADED'&&event.payload?.reason==='app_server_start_failed_lifecycle_only'))){const notice=element('p',t('instrumentation.lifecycleOnlyNotice'));notice.className='instrumentation-warning';notice.setAttribute('role','alert');content.append(notice);}
   if(filtered.length>limit){
     for(const [label,delta] of [[t('earlier'),-limit],[t('later'),limit]]){
       const b=button(label,()=>{follow=false;traceOffset=Math.max(0,Math.min(filtered.length-limit,offset+delta));navigate('Trace');});
@@ -453,8 +461,125 @@ async function guarded(load,draw){
   try{const result=await load();if(current())draw(result);}catch(e){if(current())content.textContent=e.message.startsWith('Local API returned')?t('app.apiUnavailable'):e.message;}
 }
 // --- Behavior Graph, replay, and trace comparison ---
+function graphExplorer(canvas,{width,height,nodes,positions,groups,redrawEdges,labels}){
+  tools.querySelectorAll('[data-graph-control]').forEach(control=>control.remove());
+  const addControls=(...controls)=>{for(const control of controls)control.dataset.graphControl='';tools.append(...controls);};
+  canvas.classList.add('graph-canvas');
+  const aspect=()=>canvas.clientWidth/Math.max(1,canvas.clientHeight)||1.6;
+  const viewKey=[store.id,graphMode,graphMode==='Attack paths'?attackFilter:'',attackThread,attackTurn].join('|');
+  const saved=graphViewStates.get(viewKey);
+  let viewWidth=saved?.viewWidth??width,viewHeight=saved?.viewHeight??width/aspect(),x=saved?.x??0,y=saved?.y??0;
+  const view=()=>{canvas.setAttribute('viewBox',[x,y,viewWidth,viewHeight].join(' '));graphViewStates.set(viewKey,{x,y,viewWidth,viewHeight});};
+  const center=()=>[x+viewWidth/2,y+viewHeight/2];
+  const point=event=>{const matrix=canvas.getScreenCTM();return matrix?new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse()):{x:x+viewWidth/2,y:y+viewHeight/2};};
+  function zoom(factor,at){const next=Math.max(180,Math.min(Math.max(width,height*aspect())*4,viewWidth*factor));const ratio=next/viewWidth;
+    x=at.x-(at.x-x)*ratio;y=at.y-(at.y-y)*ratio;viewWidth=next;viewHeight*=ratio;view();}
+  function fit(){viewHeight=Math.max(height,width/aspect());viewWidth=viewHeight*aspect();x=0;y=0;view();}
+  function focus(id){const pos=positions.get(id);if(!pos)return;const targetHeight=Math.min(viewHeight,Math.max(420,width/aspect()));viewHeight=targetHeight;viewWidth=targetHeight*aspect();x=pos[0]+95-viewWidth/2;y=pos[1]+25-viewHeight/2;view();}
+  view();
+  addControls(button(t('zoomIn'),()=>{const [cx,cy]=center();zoom(.8,{x:cx,y:cy});}),button(t('zoomOut'),()=>{const [cx,cy]=center();zoom(1.25,{x:cx,y:cy});}),button(t('fit'),fit));
+  canvas.addEventListener('wheel',event=>{event.preventDefault();zoom(event.deltaY<0?.85:1.15,point(event));},{passive:false});
+  let pan;
+  canvas.onpointerdown=event=>{if(event.button!==0||event.target.closest('g')||event.target.closest('path[role="button"]'))return;pan={start:point(event),x,y};canvas.setPointerCapture(event.pointerId);canvas.classList.add('graph-panning');};
+  canvas.onpointermove=event=>{if(!pan)return;const current=point(event);x+=pan.start.x-current.x;y+=pan.start.y-current.y;view();};
+  canvas.onpointerup=canvas.onpointercancel=()=>{pan=null;canvas.classList.remove('graph-panning');};
+  const search=element('input');search.type='search';search.className='graph-search';search.placeholder=t('graph.search');search.setAttribute('aria-label',t('graph.search'));search.value=graphSearchQuery;
+  const status=element('small');status.className='graph-search-status';status.setAttribute('role','status');
+  let matches=[],index=-1;
+  function refresh(){const q=search.value.trim().toLocaleLowerCase();matches=q?nodes.filter(node=>(labels.get(node.id)||'').toLocaleLowerCase().includes(q)):[];index=-1;
+    for(const [id,group] of groups)group.classList.toggle('graph-search-match',!!q&&matches.some(node=>node.id===id));
+    status.textContent=q?t('graph.matches',{count:matches.length}):'';}
+  function next(){if(!matches.length)return;index=(index+1)%matches.length;const id=matches[index].id;focus(id);groups.get(id)?.focus();groups.get(id)?.dispatchEvent(new MouseEvent('click',{bubbles:true}));status.textContent=t('graph.matchPosition',{current:index+1,total:matches.length});}
+  search.oninput=()=>{graphSearchQuery=search.value;refresh();};search.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();next();}};
+  addControls(search,button(t('graph.nextMatch'),next),status);
+  refresh();
+  for(const [id,group] of groups){let drag,moved=false;
+    group.addEventListener('pointerdown',event=>{if(event.button!==0)return;event.stopPropagation();drag={point:point(event),position:[...positions.get(id)]};moved=false;group.setPointerCapture(event.pointerId);});
+    group.addEventListener('pointermove',event=>{if(!drag)return;const now=point(event),dx=now.x-drag.point.x,dy=now.y-drag.point.y;if(Math.hypot(dx,dy)<3&&!moved)return;moved=true;
+      positions.set(id,[drag.position[0]+dx,drag.position[1]+dy]);graphNodePositions.set(id,positions.get(id));const [left,top]=positions.get(id);group.setAttribute('transform',`translate(${left} ${top})`);redrawEdges();});
+    group.addEventListener('pointerup',()=>{drag=null;});group.addEventListener('pointercancel',()=>{drag=null;});
+    group.addEventListener('click',event=>{if(moved){event.stopImmediatePropagation();moved=false;}},true);
+  }
+  return {focus};
+}
+function attackPathsPage(){
+  const filter=select(t('attack.filter'),[['all',t('attack.filter.all')],['candidates',t('attack.filter.candidates')],['verified',t('attack.filter.verified')],['findings',t('attack.filter.findings')],['incomplete',t('attack.filter.incomplete')],['gaps',t('attack.filter.gaps')]],attackFilter,v=>{attackFilter=v;load();});
+  const thread=select(t('attack.thread'),[['',t('attack.allThreads')]],attackThread,v=>{attackThread=v;load();});
+  const turn=select(t('attack.turn'),[['',t('attack.allTurns')]],attackTurn,v=>{attackTurn=v;load();});
+  tools.append(filter,thread,turn);
+  function load(){
+    content.textContent=t('loadingGraph');
+    const params={session:store.id,max_events:300};if(attackThread)params.thread_id=attackThread;if(attackTurn)params.turn_id=attackTurn;
+    guarded(()=>api('analysis/attack-path',params,store.controller.signal),graph=>{
+      const options=(values,empty,label)=>[[ '',empty],...values.map(value=>[value,value.length>32?value.slice(0,29)+'…':value])];
+      const threadValues=options(graph.available_threads,t('attack.allThreads'));
+      thread.replaceChildren(...threadValues.map(([value,label])=>new Option(label,value)));thread.value=attackThread;
+      const turnValues=options(graph.available_turns,t('attack.allTurns'));
+      turn.replaceChildren(...turnValues.map(([value,label])=>new Option(label,value)));turn.value=attackTurn;
+      draw(graph);
+    });
+  }
+  function draw(graph){
+    content.replaceChildren();
+    const nodes=graph.nodes, nodeById=new Map(nodes.map(node=>[node.id,node]));
+    let edges=graph.edges;
+    if(attackFilter==='candidates')edges=edges.filter(edge=>edge.relation==='POSSIBLE_TRANSITION');
+    if(attackFilter==='verified')edges=edges.filter(edge=>edge.relation==='VERIFIED_TRANSITION');
+    if(attackFilter==='findings')edges=edges.filter(edge=>edge.relation==='SUPPORTED_BY'&&(nodeById.get(edge.source)?.type==='RULE_FINDING'||nodeById.get(edge.target)?.type==='RULE_FINDING'));
+    if(attackFilter==='incomplete')edges=edges.filter(edge=>['UNKNOWN','UNSUPPORTED','CONFLICT','INFERRED'].includes(edge.verification_status)||nodeById.get(edge.source)?.type==='PRECONDITION'||nodeById.get(edge.target)?.type==='PRECONDITION');
+    if(attackFilter==='gaps')edges=edges.filter(edge=>nodeById.get(edge.source)?.type==='GAP'||nodeById.get(edge.target)?.type==='GAP');
+    let visibleIds=new Set(nodes.map(node=>node.id));
+    if(attackFilter==='candidates'||attackFilter==='verified')visibleIds=new Set(edges.flatMap(edge=>[edge.source,edge.target]));
+    else if(attackFilter==='findings')visibleIds=new Set(nodes.filter(node=>node.type==='RULE_FINDING').map(node=>node.id).concat(edges.flatMap(edge=>[edge.source,edge.target])));
+    else if(attackFilter==='incomplete')visibleIds=new Set(nodes.filter(node=>node.type==='GAP'||node.type==='PRECONDITION'||node.observed_status==='UNKNOWN'||node.observed_status==='UNSUPPORTED'||node.trust?.status==='UNVERIFIED').map(node=>node.id).concat(edges.flatMap(edge=>[edge.source,edge.target])));
+    else if(attackFilter==='gaps')visibleIds=new Set(nodes.filter(node=>node.type==='GAP').map(node=>node.id).concat(edges.flatMap(edge=>[edge.source,edge.target])));
+    const shownNodes=nodes.filter(node=>visibleIds.has(node.id));edges=edges.filter(edge=>visibleIds.has(edge.source)&&visibleIds.has(edge.target));
+    if(!shownNodes.length){content.append(element('p',t('attack.noFilterMatches')));return;}
+    const ns='http://www.w3.org/2000/svg';const svg=(tag,attrs)=>{const el=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([key,value])=>el.setAttribute(key,value));return el;};
+    const col=node=>({SESSION:0,TURN:1,ACTION:2,OBSERVED_RESULT:3,RESOURCE:3,PRECONDITION:3,EVIDENCE:4,GAP:5,RULE_FINDING:5})[node.type]??4;
+    const counts=Array(6).fill(0),positions=new Map();
+    shownNodes.forEach(node=>{const c=col(node),fallback=[20+c*218,20+counts[c]++*72];positions.set(node.id,graphNodePositions.get(node.id)||fallback);});
+    const width=1320,height=Math.max(260,Math.max(...counts)*72+70),canvas=svg('svg',{'aria-label':t('attack.aria')});content.append(canvas);
+    const lines=new Map(),groups=new Map();
+    function markPath(item){for(const line of lines.values())line.classList.remove('selected-graph-path');for(const group of groups.values())group.classList.remove('selected-graph-path');
+      if(item?.source){lines.get(item.id)?.classList.add('selected-graph-path');groups.get(item.source)?.classList.add('selected-graph-path');groups.get(item.target)?.classList.add('selected-graph-path');}
+      else if(item?.id)groups.get(item.id)?.classList.add('selected-graph-path');}
+    async function inspectReference(reference){
+      const known=store.events.find(event=>event.event_id===reference.event_id);if(known){inspect(known);return;}
+      if(Number.isSafeInteger(reference.sequence_number))try{const page=await api('events',{session:store.id,after:Math.max(0,reference.sequence_number-1),limit:1},store.controller.signal);const event=page.events.find(item=>item.event_id===reference.event_id);if(event){inspect(event);return;}}catch{}
+      inspectValue(t('attack.evidence'),{event_id:reference.event_id,sequence_number:reference.sequence_number,detail:t('attack.eventUnavailable')});
+    }
+    function showDetails(item){
+      markPath(item);inspectValue(item.relation?t('attack.edge'):t('attack.node'),item);
+      for(const reference of item.event_refs||[])aside.append(button(t('attack.openEvent')+' · '+short(reference.event_id),()=>inspectReference(reference)));
+      for(const reference of item.evidence_refs||[])aside.append(button(t('attack.openEvent')+' · '+short(reference.event_id),()=>inspectReference(reference)));
+    }
+    const edgePath=edge=>{const a=positions.get(edge.source),b=positions.get(edge.target);if(!a||!b)return '';const startX=a[0]+190,startY=a[1]+24,endX=b[0],endY=b[1]+24,mid=(startX+endX)/2;return `M ${startX} ${startY} C ${mid} ${startY}, ${mid} ${endY}, ${endX} ${endY}`;};
+    for(const edge of edges){if(!positions.has(edge.source)||!positions.has(edge.target))continue;
+      const line=svg('path',{d:edgePath(edge),class:`attack-edge edge-${String(edge.verification_status||'unknown').toLowerCase()}`,tabindex:0,role:'button','aria-label':`${edge.relation} · ${edge.verification_status}`});
+      const title=svg('title',{});title.textContent=`${edge.relation} · ${edge.verification_status}`;line.append(title);line.onclick=()=>showDetails(edge);line.onkeydown=event=>{if(event.key==='Enter')showDetails(edge);};canvas.append(line);lines.set(edge.id,line);
+    }
+    for(const node of shownNodes){const [left,top]=positions.get(node.id),group=svg('g',{transform:`translate(${left} ${top})`,tabindex:0,role:'button','aria-label':`${node.type} · ${node.label}`,...(node.observed_status==='CONFLICT'||node.type==='GAP'?{class:'attack-warning-node'}:{})});
+      const rect=svg('rect',{width:190,height:50,rx:6});group.append(rect);
+      const type=svg('text',{x:9,y:16,class:'attack-node-type'});type.textContent=node.type;group.append(type);
+      const label=svg('text',{x:9,y:37});label.textContent=String(node.label||node.type).slice(0,26);group.append(label);
+      const title=svg('title',{});title.textContent=`${node.type} · ${node.label} · ${node.observed_status||'UNKNOWN'}`;group.append(title);
+      group.onclick=()=>showDetails(node);group.onkeydown=event=>{if(event.key==='Enter')showDetails(node);};canvas.append(group);groups.set(node.id,group);
+    }
+    graphExplorer(canvas,{width,height,nodes:shownNodes,positions,groups,redrawEdges:()=>{for(const edge of edges)lines.get(edge.id)?.setAttribute('d',edgePath(edge));},labels:new Map(shownNodes.map(node=>[node.id,`${node.type} ${node.label}`]))});
+    const countNote=element('small',t('attack.graphCounts',{events:graph.counts.processed_events,nodes:graph.counts.nodes,edges:graph.counts.edges,omitted:graph.counts.omitted_event_count??'—'}));countNote.className='graph-note';
+    const legend=element('small',t('attack.legend'));legend.className='graph-note';
+    const trust=element('small',t('attack.trustNotice'));trust.className='graph-note';
+    const help=element('small',t('graph.controls'));help.className='graph-note';
+    content.append(countNote,legend,trust,help);
+    for(const limitation of graph.limitations||[]){const note=element('small',limitation);note.className='graph-note';content.append(note);}
+  }
+  load();
+}
 function graphPage(){
-  tools.append(select(t('graphMode'),[['Behavior',t('behavior')],['All observations',t('allObservations')]],graphMode,v=>{graphMode=v;navigate('Graph');}));
+  tools.querySelectorAll('[data-graph-control]').forEach(control=>control.remove());
+  tools.append(select(t('graphMode'),[['Behavior',t('behavior')],['All observations',t('allObservations')],['Attack paths',t('attack.mode')]],graphMode,v=>{graphMode=v;navigate('Graph');}));
+  if(graphMode==='Attack paths'){attackPathsPage();return;}
   refreshWarningIndex();
   content.textContent=t('loadingGraph');
   guarded(()=>api('analysis/graph',{session:store.id},store.controller.signal),graph=>{
@@ -464,14 +589,11 @@ function graphPage(){
     function svg(tag,attrs){const el=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v));return el;}
     const canvas=svg('svg',{'aria-label':t('behaviorGraphAria')});content.append(canvas);
     const positions=new Map(),counts=[0,0,0,0];
-    nodes.forEach(n=>{const col=({session:0,turn:1,tool_operation:2})[n.kind]??3;positions.set(n.id,[20+col*230,20+counts[col]++*58]);});
-    const height=Math.max(250,Math.max(...counts)*58+40);let x=0,y=0,z=1;
-    function view(){canvas.setAttribute('viewBox',[x,y,940*z,height*z].join(' '));}view();
-    tools.append(button(t('zoomIn'),()=>{z=Math.max(.03,z*.8);view();}),button(t('zoomOut'),()=>{z=Math.min(4,z*1.25);view();}),button(t('fit'),()=>{x=y=0;z=1;view();}));
-    let drag;canvas.onpointerdown=e=>{if(e.target.closest('g'))return;drag=[e.clientX,e.clientY,x,y];canvas.setPointerCapture(e.pointerId);};
-    canvas.onpointermove=e=>{if(drag){const scale=canvas.getScreenCTM().a;x=drag[2]-(e.clientX-drag[0])/scale;y=drag[3]-(e.clientY-drag[1])/scale;view();}};canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;};
-    for(const edge of graph.edges){const a=positions.get(edge.source),b=positions.get(edge.target);if(!a||!b)continue;
-      const line=svg('path',{d:'M '+(a[0]+184)+' '+(a[1]+18)+' L '+b[0]+' '+(b[1]+18)});const title=svg('title',{});title.textContent=({OBSERVED_NEXT:t('graph.edgeOrder'),CONTAINS:t('graph.edgeHierarchy'),TOOL_CORRELATION:t('graph.edgeIdentifier'),EXPLICIT_PARENT:t('graph.edgeIdentifier')})[edge.kind]||t('graph.edgeIdentifier');line.append(title);canvas.append(line);}
+    nodes.forEach(n=>{const col=({session:0,turn:1,tool_operation:2})[n.kind]??3;positions.set(n.id,graphNodePositions.get(n.id)||[20+col*230,20+counts[col]++*58]);});
+    const height=Math.max(250,Math.max(...counts)*58+40),lines=[];
+    const edgePath=edge=>{const a=positions.get(edge.source),b=positions.get(edge.target);return a&&b?'M '+(a[0]+184)+' '+(a[1]+18)+' L '+b[0]+' '+(b[1]+18):'';};
+    for(const edge of graph.edges){const path=edgePath(edge);if(!path)continue;
+      const line=svg('path',{d:path});const title=svg('title',{});title.textContent=({OBSERVED_NEXT:t('graph.edgeOrder'),CONTAINS:t('graph.edgeHierarchy'),TOOL_CORRELATION:t('graph.edgeIdentifier'),EXPLICIT_PARENT:t('graph.edgeIdentifier')})[edge.kind]||t('graph.edgeIdentifier');line.append(title);canvas.append(line);lines.push([edge,line]);}
     const nodeLabel=n=>{
       if(n.kind==='session')return t('graph.session');
       if(n.kind==='turn')return t('turn')+' '+n.turn_id;
@@ -480,7 +602,8 @@ function graphPage(){
       const event=store.events.find(e=>e.event_id===n.event_id);
       return event?eventDisplay(event,locale):eventLabel(n.event_type,locale)+(n.label.includes(' · ')?' · '+n.label.split(' · ').slice(1).join(' · '):'');
     };
-    nodes.forEach(n=>{const [a,b]=positions.get(n.id),shown=nodeLabel(n),warning=isWarningNode(n,warningAnchors),warningItem=warning?warningAnchors.get(n.event_id)?.[0]:null;
+    const groups=new Map(),labels=new Map();
+    nodes.forEach(n=>{const [a,b]=positions.get(n.id),shown=nodeLabel(n),warning=isWarningNode(n,warningAnchors),warningItem=warning?warningAnchors.get(n.event_id)?.[0]:null;labels.set(n.id,shown);
       const warningName=warningItem?.alert.alert_type==='EXPERIMENTAL_SCOPEORACLE_THRESHOLD_CROSSING'?t('warning.experimental'):t(warningItem?.alert.simulation?'warning.mock':'warning.matched');
       const aria=warning?`${warningName} · ${shown}`:shown;
       const g=svg('g',{transform:'translate('+a+' '+b+')',tabindex:0,role:'button','aria-label':aria,...(warning?{class:'warning-node'}:{})});
@@ -489,9 +612,10 @@ function graphPage(){
       const label=svg('text',{x:10,y:warning?39:23});label.textContent=shown.slice(0,locale==='ja'?16:24);g.append(label);
       const title=svg('title',{});title.textContent=aria;g.append(title);
       const choose=()=>{const e=store.events.find(e=>e.event_id===n.event_id);if(e){if(warningItem)showPrediction(warningItem.prediction.prediction_id);else inspect(e);}else{inspectValue(shown,{kind:n.kind,derived:n.derived});const ids=new Set(n.event_ids);store.events.filter(e=>ids.has(e.event_id)).forEach(e=>aside.append(button(eventDisplay(e,locale),()=>inspect(e))));}};
-      g.onclick=choose;g.onkeydown=e=>{if(e.key==='Enter')choose();};canvas.append(g);});
+      g.onclick=choose;g.onkeydown=e=>{if(e.key==='Enter')choose();};canvas.append(g);groups.set(n.id,g);});
+    graphExplorer(canvas,{width:940,height,nodes,positions,groups,labels,redrawEdges:()=>{for(const [edge,line] of lines)line.setAttribute('d',edgePath(edge));}});
     const omitted=element('small',t('omittedEarlier',{count:graph.truncated_events}));omitted.className='graph-note';
-    const legend=element('small',t('graph.legend'));legend.className='graph-note';content.append(omitted,legend);
+    const legend=element('small',t('graph.legend'));legend.className='graph-note';const help=element('small',t('graph.controls'));help.className='graph-note';content.append(omitted,legend,help);
   });
 }
 function replayPage(){
@@ -567,7 +691,8 @@ function settingsPage(){
       const authKey='notification.authorization.'+os.status, reasonKey='notification.reason.'+(os.reason||'');
       const authLabel=t(authKey)===authKey?os.status:t(authKey), reasonLabel=os.reason?(t(reasonKey)===reasonKey?os.reason:t(reasonKey)):'—';
       const startEvent=[...store.events].reverse().find(event=>event.event_type==='SESSION_STARTED');
-      const applied=startEvent?.payload?.predictive_interruption?.state;
+      const bridgeFailed=store.events.some(event=>event.event_type==='MONITORING_DEGRADED'&&event.payload?.reason==='app_server_start_failed_lifecycle_only');
+      const applied=bridgeFailed?'UNAVAILABLE':startEvent?.payload?.predictive_interruption?.state;
       const controllerStatus=applied?t('simple.appliedInterruption',{state:t('simple.interruptionState.'+applied)}):t('simple.appliedInterruptionUnknown');
       state.textContent=[predictor.value==='mock'?t('simple.mockNotice'):reason,observation,t('simple.notificationStatus',{status:authLabel,reason:reasonLabel}),controllerStatus].filter(Boolean).join(' ');
     };
@@ -624,7 +749,7 @@ async function poll(){
     }
     if(page==='Sessions'&&changed)sessionRows();
     if(store.id&&!store.loading&&await store.update()&&guard===store.controller){
-      if(page==='Trace')traceRows();if(page==='Graph'&&aside.hidden)navigate('Graph');
+      if(page==='Trace')traceRows();if(page==='Graph'&&aside.hidden){graphViewStates.set([store.id,graphMode,graphMode==='Attack paths'?attackFilter:'',attackThread,attackTurn].join('|'),graphViewStates.get([store.id,graphMode,graphMode==='Attack paths'?attackFilter:'',attackThread,attackTurn].join('|')));navigate('Graph');}
       const selected=store.selected;
       if(selected?.event_type==='TURN_INTERRUPTION_CONFIRMED'&&store.events.some(event=>event.event_type==='TURN_INTERRUPTION_NOTIFICATION'&&event.payload?.interruption_event_id===selected.event_id))inspect(selected);
     }
